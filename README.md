@@ -8,8 +8,20 @@ everything else, the same way for every language. For JupyterLab 4, Notebook 7 a
 desktop and on phones.
 
 Status: early. Works end to end in JupyterLite with qurio's kernel and the PureScript kernel (with a
-patch offered upstream), on desktop and in jupyterlab-mobile's phone layout. Not on npm or PyPI yet; the
-Python analyser for ipykernel is next.
+patch offered upstream), and in JupyterLab with ipykernel through the Python analyser, on desktop and in
+jupyterlab-mobile's phone layout. Not on npm or PyPI yet.
+
+## Python (ipykernel)
+
+```python
+%load_ext jupyterlab_reactive
+```
+
+in a notebook (or `c.InteractiveShellApp.extensions = ["jupyterlab_reactive"]` in an IPython profile, for
+every kernel). The analyser reads each cell's source (after IPython's transforms, so magics are fine) and
+reports what it defines and uses, whether it has effects (printing, files, the network, randomness, changing
+an object in place, ...), and which objects it changes in place; Python's naming rule is `last`. It follows
+names, not objects: a function that changes an object it was given is not seen as changing it.
 
 ## What you see
 
@@ -27,7 +39,7 @@ Python analyser for ipykernel is next.
 
 - the front end: the dependency graph (pure, unit-tested), running prerequisites and dependents,
   previews on the Run button, stale marks, the view under each cell and the side panel
-- the Python analyser as a bolt-on for ipykernel (`%load_ext jupyterlab_reactive`)
+- the Python analyser as a bolt-on for ipykernel (`%load_ext jupyterlab_reactive`): done
 - kernels that speak the protocol themselves: qurio, jupyterlite-purescript-kernel
 
 ## Licence

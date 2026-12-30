@@ -11,6 +11,7 @@ Notes for anyone changing the code, people and coding assistants alike.
 | Tests (examples and properties)           | `npm test`                                                                                |
 | Format / check                            | `npm run format` / `npm run lint`                                                         |
 | Build the extension                       | `npm run build` with `JUPYTERLAB_CORE_PACKAGE` set to JupyterLab's `staging/package.json` |
+| Python analyser tests                     | `python3 -m unittest discover -s test/python` (the kernel tests need ipykernel)           |
 | End to end (JupyterLite, headless Chrome) | see "End-to-end tests" below                                                              |
 
 ## Layout
@@ -35,6 +36,9 @@ Notes for anyone changing the code, people and coding assistants alike.
 - `src/view/`: `cells.ts` (stale marks, `+N` under the prompt, the line under each cell, upstream and
   downstream highlights), `panel.ts` (the side panel graph), `layout.ts` (rows for it, tested). Layout,
   drawing and colours come from jupyterlite-purescript-kernel's dependency view.
+- `jupyterlab_reactive/analyser.py`: the Python analyser for ipykernel (`%load_ext jupyterlab_reactive`):
+  facts from the source after IPython's transforms; loaded in a cell, it opens the comm itself
+  (PROTOCOL.md, Transport). `test/python/`: its facts, and the comm in a real kernel.
 - `src/index.ts`: the plugin, commands (`reactive:toggle-view`, `reactive:cycle-mode`,
   `reactive:prerequisites`), the toolbar button, the `IReactive` token (also on
   `globalThis.jupyterlabReactive`, read-only, for tests and the console)
@@ -51,6 +55,8 @@ node test/e2e/run.mjs 8811 qurio [--mobile] [--shots DIR]               # or: pu
   `packages/jupyterlite/jupyterlite_qurio_kernel/labextension` and `packages/jupyter/qurio_kernel/labextension`.
 - PureScript: `bash test/e2e/purescript-kernel.sh /tmp/purescript` builds the kernel with
   `purescript-kernel.patch` (its protocol plugin, offered upstream) and prints the folder to pass.
+- JupyterLab with ipykernel and the Python analyser: `python3 test/e2e/ipykernel.py [--phone]` (starts its
+  own server; needs this extension installed in JupyterLab and playwright).
 - With jupyterlab-mobile too: add its wheel; `--mobile` runs in a phone viewport (390×844).
 - The scenarios in `run.mjs` check prerequisites, dependents, stale marks, previews, reports, modes,
   the view, handles (PureScript) and conflicts refused by the kernel.

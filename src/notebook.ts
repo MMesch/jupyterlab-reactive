@@ -105,6 +105,12 @@ export class ReactiveNotebook {
       () => {
         if (this.status === 'connecting') this.status = 'none';
         this.update();
+      },
+      () => {
+        // the kernel opened the comm (a bolt-on loaded now): it has not seen our cells
+        const all = this.cellList();
+        this.sources = new Map(all.map(c => [c.id, c.source ?? '']));
+        this.link?.send({ type: 'cells', cells: all });
       }
     );
     this._changed.emit();

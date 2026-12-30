@@ -10,7 +10,7 @@ import { GraphPanel } from './view/panel.js';
 export { ReactiveNotebook } from './notebook.js';
 export * from './graph/index.js';
 
-/** For other extensions (jupyterlab-mobile shows the previews on its Run button). */
+/** For other extensions and tests (also on globalThis.jupyterlabReactive). */
 export interface IReactive {
   /** the reactive state of a notebook, if any */
   get(panel: NotebookPanel): ReactiveNotebook | undefined;

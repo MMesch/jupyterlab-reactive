@@ -44,28 +44,60 @@ export interface CellSource {
 export class Link {
   private comm: Kernel.IComm | null = null;
   private closed = false;
+  private registered = false;
 
   constructor(
-    kernel: Kernel.IKernelConnection,
+    private kernel: Kernel.IKernelConnection,
     cells: CellSource[],
     private onMessage: (m: KernelMsg) => void,
-    private onClose: () => void
+    private onClose: () => void,
+    /** the kernel opened the comm itself (a bolt-on loaded later): send it the cells */
+    private onAdopt: () => void = () => undefined
   ) {
     try {
-      this.comm = kernel.createComm(TARGET);
-      this.comm.onMsg = (msg: KernelMessage.ICommMsgMsg) => this.onMessage(msg.content.data as unknown as KernelMsg);
-      this.comm.onClose = () => {
-        this.closed = true;
-        this.comm = null;
-        this.onClose();
-      };
-      this.comm.open({ type: 'open', version: VERSION, cells } as never);
+      // A bolt-on loaded after this notebook opened opens the comm from the kernel (PROTOCOL.md).
+      kernel.registerCommTarget(TARGET, (comm, msg) => this.adopt(comm, msg));
+      this.registered = true;
+    } catch {
+      // no comm targets in this kernel connection
+    }
+    try {
+      this.use(kernel.createComm(TARGET));
+      this.comm!.open({ type: 'open', version: VERSION, cells } as never);
     } catch {
       // no comms in this kernel connection
       this.closed = true;
       this.comm = null;
       queueMicrotask(() => this.onClose());
     }
+  }
+
+  private use(comm: Kernel.IComm): void {
+    this.comm = comm;
+    this.closed = false;
+    comm.onMsg = (msg: KernelMessage.ICommMsgMsg) => {
+      if (this.comm === comm) this.onMessage(msg.content.data as unknown as KernelMsg);
+    };
+    comm.onClose = () => {
+      if (this.comm !== comm) return;
+      this.closed = true;
+      this.comm = null;
+      this.onClose();
+    };
+  }
+
+  private adopt(comm: Kernel.IComm, msg: KernelMessage.ICommOpenMsg): void {
+    const old = this.comm;
+    this.use(comm);
+    if (old && old !== comm) {
+      try {
+        old.close();
+      } catch {
+        // already closed
+      }
+    }
+    this.onMessage(msg.content.data as unknown as KernelMsg);
+    this.onAdopt();
   }
 
   get open(): boolean {
@@ -80,5 +112,12 @@ export class Link {
     if (this.open) this.comm!.close();
     this.comm = null;
     this.closed = true;
+    if (this.registered && !this.kernel.isDisposed) {
+      try {
+        this.kernel.removeCommTarget(TARGET, () => undefined);
+      } catch {
+        // gone with the kernel
+      }
+    }
   }
 }

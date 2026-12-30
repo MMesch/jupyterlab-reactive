@@ -46,6 +46,13 @@ A Jupyter comm, opened by the front end when a notebook's kernel starts or resta
 A kernel with no comm target `jupyterlab_reactive` closes the comm (the usual answer to an unknown
 target): the front end then knows that nothing will come.
 
+The kernel may also open the comm itself, with a `hello` as its data. A bolt-on loaded after the
+notebook opened does this (`%load_ext jupyterlab_reactive` in a cell): the front end's own `open` was
+refused before the bolt-on existed. The front end registers the target `jupyterlab_reactive` for this,
+takes the kernel's comm as the notebook's comm (closing its own, if any), and answers with `cells`, the
+full list, since the kernel has not seen `open`. A kernel opens the comm itself only when no front end
+has opened one, so in the usual case there is never more than one.
+
 ## Versions
 
 - One integer, `version`, changes only for breaking changes. The front end sends the highest version
