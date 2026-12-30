@@ -112,7 +112,7 @@
               void 0 === r
                 ? t.set(o, s.id)
                 : r !== s.id &&
-                  (n.push({ cell: s.id, kind: 'conflict', message: `${o} is defined in [${m(e, r)}] already` }),
+                  (n.push({ cell: s.id, kind: 'conflict', message: `${o} is defined in #${m(e, r)} already` }),
                   i.add(s.id));
             }
           for (let e of r)
@@ -241,7 +241,7 @@
           for (let t of e) s.has(t) || a(t);
           return r;
         })(e, r)) {
-          let s = t.map(t => `[${e.indexOf(t) + 1}]`).join(', ');
+          let s = t.map(t => `#${e.indexOf(t) + 1}`).join(', ');
           for (let e of t)
             (n.push({ cell: e, kind: 'cycle', message: `the cells ${s} depend on each other` }), i.add(e));
         }
@@ -721,8 +721,6 @@
                       ...a.flatMap((e, t) => [t ? ', ' : '', `${e.why.join(', ')} before `, o(e.to)])
                     ])
                   : n.nodes.get(t)?.effectful && e.hello?.effects && i.push(['⚡ effect']);
-                let d = (n.up.get(t) ?? []).filter(e => 'global' === e.kind);
-                d.length && i.push(['after ', ...d.flatMap((e, t) => [t ? ' ' : '', o(e.from)])]);
               }
               if (!i.length) return;
               let r = document.createElement('div');

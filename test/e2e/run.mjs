@@ -25,7 +25,7 @@ window.T = {
         i: i + 1,
         count: c.model.executionCount ?? null,
         out: (c.model.outputs ? [...Array(c.model.outputs.length).keys()].map(k => {
-          const o = c.model.outputs.get(k).toJSON(); return o.text ?? JSON.stringify(o.data ?? o.evalue ?? '');
+          const o = c.model.outputs.get(k).toJSON(); const t = o.text ?? o.data?.['text/plain'] ?? o.evalue ?? ''; return Array.isArray(t) ? t.join('') : t;
         }).join('') : '').trim(),
         stale: c.hasClass('jp-reactive-stale'),
         note: c.node.querySelector('.jp-InputPrompt')?.getAttribute('data-reactive') ?? '',
@@ -171,8 +171,60 @@ async function qurio() {
   assert.ok(s.cells[1].stale && s.cells[2].stale && s.cells[3].stale);
 }
 
+async function purescript() {
+  const nb = 'purescript.ipynb';
+  assert.equal(await open(nb, 'purescript'), 'on');
+  let s = await state(nb);
+  assert.equal(s.mode, 'off', 'the purescript kernel suggests off');
+  await b.eval(`window.jupyterapp.commands.execute('reactive:cycle-mode')`); // off -> mark
+  await b.eval(`window.jupyterapp.commands.execute('reactive:cycle-mode')`); // mark -> run
+  // run every cell once: effects and handles are known after a cell compiled
+  await b.eval(
+    `(T.panel('${nb}').content.activeCellIndex = 0, window.jupyterapp.commands.execute('notebook:run-all-cells'))`
+  );
+  await settle(nb);
+  await sleep(1500);
+  await settle(nb);
+  await b.eval(`window.jupyterapp.commands.execute('reactive:toggle-view')`);
+  await sleep(500);
+  s = await state(nb);
+  step('ran all, view on', s);
+  assert.equal(s.cells[6].out, '20');
+  assert.ok(s.cells.every(c => !c.stale));
+  assert.match(s.cells[5].line, /counter after #4/, 'tick runs after the cell that made the counter');
+  assert.match(s.cells[6].line, /counter after #6/, 'reading the counter comes after tick');
+
+  // x changes: the pure cells that use it run again; the effect cells are marked stale
+  await edit(nb, 2, 'x = 3');
+  const before = s.cells.map(c => c.count);
+  s = await run(nb, 2);
+  step('x = 3, run #2', s);
+  assert.ok(s.cells[2].count > before[2], 'y ran again');
+  assert.ok(s.cells[4].count > before[4], 'tick (a definition) ran again');
+  assert.equal(s.cells[3].count, before[3], 'the counter was not made again');
+  assert.ok(s.cells[5].stale && s.cells[6].stale, 'the effect cells are stale');
+  // running tick: the read after it is stale until it runs too
+  s = await run(nb, 6);
+  assert.ok(s.cells[6].stale);
+  s = await run(nb, 7);
+  step('run #6 and #7', s);
+  assert.equal(s.cells[6].out, '50');
+  assert.ok(s.cells.every(c => !c.stale));
+
+  // a second definition of x: a conflict, and the kernel refuses the cell
+  s = await edit(nb, 3, 'x = 5');
+  await sleep(800);
+  const blocked = await b.eval(`T.cells('${nb}')[2].hasClass('jp-reactive-blocked')`);
+  assert.ok(blocked, 'the cell that defines x again is marked');
+  s = await run(nb, 3);
+  step('x = 5 in #3', s);
+  assert.match(s.cells[2].out + s.cells[2].line, /already defined/);
+  await shot('purescript');
+}
+
 try {
   if (scenario === 'qurio') await qurio();
+  else if (scenario === 'purescript') await purescript();
   else throw new Error(`unknown scenario ${scenario}`);
   if (b.logs.length) console.log('page errors:\n' + b.logs.join('\n'));
   console.log(`ok ${scenario}${mobile ? ' (phone)' : ''}`);

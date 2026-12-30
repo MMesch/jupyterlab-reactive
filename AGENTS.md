@@ -4,12 +4,14 @@ Notes for anyone changing the code, people and coding assistants alike.
 
 ## Commands
 
-| What                            | Command                           |
-| ------------------------------- | --------------------------------- |
-| Install                         | `npm install`                     |
-| Build                           | `npm run build` (tsc to `lib/`)   |
-| Tests (examples and properties) | `npm test`                        |
-| Format / check                  | `npm run format` / `npm run lint` |
+| What                                      | Command                                                                                   |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Install                                   | `npm install`                                                                             |
+| Build                                     | `npm run build` (tsc to `lib/`)                                                           |
+| Tests (examples and properties)           | `npm test`                                                                                |
+| Format / check                            | `npm run format` / `npm run lint`                                                         |
+| Build the extension                       | `npm run build` with `JUPYTERLAB_CORE_PACKAGE` set to JupyterLab's `staging/package.json` |
+| End to end (JupyterLite, headless Chrome) | see "End-to-end tests" below                                                              |
 
 ## Layout
 
@@ -25,6 +27,33 @@ Notes for anyone changing the code, people and coding assistants alike.
   - `order.ts`: out-of-order warnings for `last`
 - `test/graph.test.mjs`: one example per rule and feature; `test/properties.test.mjs`: random
   notebooks, edits and runs against a model of a fresh run (fast-check)
+
+- `src/notebook.ts`: one notebook made reactive: the comm (`link.ts`), cells and facts, graph and
+  tracker; prerequisites are sent from `NotebookActions.executionScheduled` (JupyterLab sends the
+  cell's own request right after, so they are ahead of it in the kernel's queue), dependents one by one
+  after `executed`, through `CodeCell.execute`. The cell executor is not replaced.
+- `src/view/`: `cells.ts` (stale marks, `+N` under the prompt, the line under each cell, upstream and
+  downstream highlights), `panel.ts` (the side panel graph), `layout.ts` (rows for it, tested). Layout,
+  drawing and colours come from jupyterlite-purescript-kernel's dependency view.
+- `src/index.ts`: the plugin, commands (`reactive:toggle-view`, `reactive:cycle-mode`,
+  `reactive:prerequisites`), the toolbar button, the `IReactive` token (also on
+  `globalThis.jupyterlabReactive`, read-only, for tests and the console)
+
+## End-to-end tests
+
+```
+bash test/e2e/build-site.sh /tmp/site KERNEL_LABEXTENSION_OR_WHEEL...   # a JupyterLite site
+python3 -m http.server 8811 -d /tmp/site &
+node test/e2e/run.mjs 8811 qurio [--mobile] [--shots DIR]               # or: purescript
+```
+
+- qurio: build mmesch/qurio (`bash build.sh`), then pass
+  `packages/jupyterlite/jupyterlite_qurio_kernel/labextension` and `packages/jupyter/qurio_kernel/labextension`.
+- PureScript: `bash test/e2e/purescript-kernel.sh /tmp/purescript` builds the kernel with
+  `purescript-kernel.patch` (its protocol plugin, offered upstream) and prints the folder to pass.
+- With jupyterlab-mobile too: add its wheel; `--mobile` runs in a phone viewport (390×844).
+- The scenarios in `run.mjs` check prerequisites, dependents, stale marks, previews, reports, modes,
+  the view, handles (PureScript) and conflicts refused by the kernel.
 
 ## Rules the code follows
 

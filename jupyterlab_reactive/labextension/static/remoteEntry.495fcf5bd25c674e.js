@@ -94,8 +94,8 @@ var _JUPYTERLAB;
     }),
     (U.f = {}),
     (U.e = e => Promise.all(Object.keys(U.f).reduce((r, n) => (U.f[n](e, r), r), []))),
-    (e = { 9: 'dad4bb7a6afc141f', k: '645e2b9bab3b0f98' }),
-    (r = { 9: 'dad4bb7a6afc141f', k: '645e2b9bab3b0f98' }),
+    (e = { 9: 'a391048e3be78144', k: '645e2b9bab3b0f98' }),
+    (r = { 9: 'a391048e3be78144', k: '645e2b9bab3b0f98' }),
     (U.u = n => n + '.' + e[n] + '.js?v=' + r[n]),
     (U.g = (() => {
       if ('object' == typeof globalThis) return globalThis;

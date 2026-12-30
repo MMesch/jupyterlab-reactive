@@ -116,8 +116,7 @@ function lineOf(nb: ReactiveNotebook, id: string, on: boolean): HTMLElement | un
         ...before.flatMap((e, i) => [i ? ', ' : '', `${e.why.join(', ')} before `, link(e.to)])
       ]);
     else if (g.nodes.get(id)?.effectful && nb.hello?.effects) parts.push(['⚡ effect']);
-    const globals = (g.up.get(id) ?? []).filter(e => e.kind === 'global');
-    if (globals.length) parts.push(['after ', ...globals.flatMap((e, i) => [i ? ' ' : '', link(e.from)])]);
+    // global edges (after an import cell, say) are left out here: every later cell has one; the panel shows them
   }
   if (!parts.length) return undefined;
   const div = document.createElement('div');

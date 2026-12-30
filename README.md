@@ -7,8 +7,21 @@ The kernel says what each cell defines and uses ([PROTOCOL.md](PROTOCOL.md)); th
 everything else, the same way for every language. For JupyterLab 4, Notebook 7 and JupyterLite, on
 desktop and on phones.
 
-Status: early. The protocol is a draft; the graph logic (`src/graph`) is written and tested; the
-JupyterLab front end is next.
+Status: early. Works end to end in JupyterLite with qurio's kernel and the PureScript kernel (with a
+patch offered upstream), on desktop and in jupyterlab-mobile's phone layout. Not on npm or PyPI yet; the
+Python analyser for ipykernel is next.
+
+## What you see
+
+- Running a cell runs the stale cells it needs first, then the cells that depend on it (pure ones;
+  cells with effects are marked stale and wait for you).
+- Stale cells get an amber bar and dimmed output; `+N` under a prompt says how many other cells running
+  it would run.
+- **Show Cell Dependencies** (command palette): under each cell what it uses and from where, which cells
+  use it, effects through shared handles; the cells upstream (blue) and downstream (green) of the active
+  cell; the cell graph in the side panel.
+- A toolbar button for the mode: off, mark (dependents only marked) or run. The mode is kept in the
+  notebook.
 
 ## Plan
 

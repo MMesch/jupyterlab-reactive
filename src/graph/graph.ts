@@ -73,7 +73,7 @@ export function fromFacts(cells: CellFacts[], rule: NamingRule): Graph {
         const d = definer.get(n);
         if (d === undefined) definer.set(n, c.id);
         else if (d !== c.id) {
-          problems.push({ cell: c.id, kind: 'conflict', message: `${n} is defined in [${label(cells, d)}] already` });
+          problems.push({ cell: c.id, kind: 'conflict', message: `${n} is defined in #${label(cells, d)} already` });
           blocked.add(c.id);
         }
       }
@@ -233,7 +233,7 @@ function finish(
 ): Graph {
   const { up, down } = index(edges);
   for (const cycle of cycles(order, down)) {
-    const names = cycle.map(id => `[${order.indexOf(id) + 1}]`).join(', ');
+    const names = cycle.map(id => `#${order.indexOf(id) + 1}`).join(', ');
     for (const id of cycle) {
       problems.push({ cell: id, kind: 'cycle', message: `the cells ${names} depend on each other` });
       blocked.add(id);
