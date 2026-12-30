@@ -72,6 +72,16 @@ export class Run {
     }
   }
 
+  /** The cell was sent to the kernel; ran or failed follows when it finishes. */
+  sent(id: string): void {
+    this.pending.delete(id);
+  }
+
+  /** The cell will not run as part of this run (the user queued it already, or it is gone). */
+  skip(id: string): void {
+    this.pending.delete(id);
+  }
+
   /** The cell failed: nothing that depends on it runs. */
   failed(id: string): void {
     this.pending.delete(id);
