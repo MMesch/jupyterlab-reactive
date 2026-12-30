@@ -11,6 +11,20 @@ Status: early. Works end to end in JupyterLite with quiri's kernel (formerly qur
 patch offered upstream), and in JupyterLab with ipykernel through the Python analyser, on desktop and in
 jupyterlab-mobile's phone layout. Not on npm or PyPI yet.
 
+## Install
+
+Not on PyPI or npm yet. The built extension is in the repository, so
+installing from GitHub needs no Node.js:
+
+```bash
+pip install git+https://github.com/mmesch/jupyterlab-reactive
+jupyter labextension list              # should show jupyterlab-reactive enabled
+```
+
+This installs the JupyterLab extension and the Python analyser for
+ipykernel (below). For JupyterLite, install it in the environment you build
+the site from, before `jupyter lite build`.
+
 ## Python (ipykernel)
 
 ```python
