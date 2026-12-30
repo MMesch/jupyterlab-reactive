@@ -73,12 +73,12 @@ The data of `comm_open`: the notebook's cells in page order.
 }
 ```
 
-Markdown cells are sent only to kernels that set `markdown` in `hello`, and only as the expressions
-they contain: the front end finds MyST's inline `` {eval}`expr` `` itself and sends each `expr`. The
-kernel analyses them like code and knows nothing about MyST. When an upstream cell changes, the front
-end asks JupyterLab to render such markdown cells again; if jupyterlab-myst is installed it evaluates
-them anew, and if it is not there are no `{eval}` expressions to find. MyST is a partner, never a
-requirement.
+Markdown cells take part only when jupyterlab-myst is installed (the front end checks for its plugin
+when the notebook opens) and the kernel sets `markdown` in `hello`; otherwise they are never sent and
+none of this code runs. Then they are sent only as the expressions they contain: the front end finds
+MyST's inline `` {eval}`expr` `` and sends each `expr`, which the kernel analyses like code (it knows
+nothing about MyST). When an upstream cell changes, the front end asks jupyterlab-myst to evaluate those
+markdown cells again. This part is its own small plugin, so a site can leave it out.
 
 ### `cells`
 

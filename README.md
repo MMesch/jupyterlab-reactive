@@ -7,7 +7,8 @@ The kernel says what each cell defines and uses ([PROTOCOL.md](PROTOCOL.md)); th
 everything else, the same way for every language. For JupyterLab 4, Notebook 7 and JupyterLite, on
 desktop and on phones.
 
-Status: design. The protocol draft is up for review; there is no code yet.
+Status: early. The protocol is a draft; the graph logic (`src/graph`) is written and tested; the
+JupyterLab front end is next.
 
 ## Plan
 

@@ -1,0 +1,19 @@
+{
+  "name": "jupyterlab-reactive",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reactive notebooks for any kernel: the kernel reports what cells define and use, the notebook does the rest",
+  "license": "BSD-3-Clause",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && node --test test/*.test.mjs",
+    "format": "prettier --write .",
+    "lint": "prettier --check ."
+  },
+  "devDependencies": {
+    "fast-check": "^5.0.1",
+    "prettier": "^3.6.0",
+    "typescript": "^5.9.0"
+  }
+}
