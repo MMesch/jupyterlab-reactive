@@ -57,6 +57,7 @@ export class ReactiveNotebook {
   private runs = new Map<string, Run>();
   private timer = 0;
   private disposed = false;
+  private linkedKernel: unknown = null;
 
   constructor(readonly panel: NotebookPanel) {
     const ctx = panel.sessionContext;
@@ -86,9 +87,13 @@ export class ReactiveNotebook {
   // ------------------------------------------------------------------ the kernel
 
   private connect(): void {
+    const kernel = this.panel.sessionContext.session?.kernel;
+    // `ready` and `kernelChanged` both fire for the first kernel: one comm per kernel, else the
+    // kernel's answer to the first open (a close, without the analyser) finds the comm gone.
+    if (this.link && this.linkedKernel === kernel) return;
     this.link?.dispose();
     this.link = null;
-    const kernel = this.panel.sessionContext.session?.kernel;
+    this.linkedKernel = kernel ?? null;
     if (!kernel || this.disposed) return;
     this.status = 'connecting';
     this.hello = null;
