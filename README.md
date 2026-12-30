@@ -7,7 +7,7 @@ The kernel says what each cell defines and uses ([PROTOCOL.md](PROTOCOL.md)); th
 everything else, the same way for every language. For JupyterLab 4, Notebook 7 and JupyterLite, on
 desktop and on phones.
 
-Status: early. Works end to end in JupyterLite with qurio's kernel and the PureScript kernel (with a
+Status: early. Works end to end in JupyterLite with quiri's kernel (formerly qurio) and the PureScript kernel (with a
 patch offered upstream), and in JupyterLab with ipykernel through the Python analyser, on desktop and in
 jupyterlab-mobile's phone layout. Not on npm or PyPI yet.
 
@@ -40,7 +40,7 @@ names, not objects: a function that changes an object it was given is not seen a
 - the front end: the dependency graph (pure, unit-tested), running prerequisites and dependents,
   previews on the Run button, stale marks, the view under each cell and the side panel
 - the Python analyser as a bolt-on for ipykernel (`%load_ext jupyterlab_reactive`): done
-- kernels that speak the protocol themselves: qurio, jupyterlite-purescript-kernel
+- kernels that speak the protocol themselves: quiri, jupyterlite-purescript-kernel
 
 ## Licence
 

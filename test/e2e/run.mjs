@@ -1,6 +1,6 @@
 // End-to-end: a built JupyterLite site (build-site.sh), served, opened in headless Chrome.
 //   python3 -m http.server 8811 -d /tmp/site &
-//   node test/e2e/run.mjs 8811 qurio [--mobile] [--shots DIR]
+//   node test/e2e/run.mjs 8811 quiri [--mobile] [--shots DIR]
 import assert from 'node:assert/strict';
 import { browser, sleep } from './cdp.mjs';
 
@@ -97,9 +97,9 @@ const step = (name, s) =>
         .join('\n')
   );
 
-async function qurio() {
-  const nb = 'qurio.ipynb';
-  assert.equal(await open(nb, 'qurio'), 'on');
+async function quiri() {
+  const nb = 'quiri.ipynb';
+  assert.equal(await open(nb, 'quiri'), 'on');
   let s = await state(nb);
   assert.equal(s.mode, 'run');
   step('opened', s);
@@ -156,7 +156,7 @@ async function qurio() {
   assert.equal(nodes, 5);
   await b.eval(`T.panel('${nb}').content.activeCellIndex = 1`);
   await sleep(300);
-  await shot('qurio-view');
+  await shot('quiri-view');
 
   // mode mark: dependents are only marked
   await b.eval(`window.jupyterapp.commands.execute('reactive:cycle-mode')`); // run -> off
@@ -223,7 +223,7 @@ async function purescript() {
 }
 
 try {
-  if (scenario === 'qurio') await qurio();
+  if (scenario === 'quiri') await quiri();
   else if (scenario === 'purescript') await purescript();
   else throw new Error(`unknown scenario ${scenario}`);
   if (b.logs.length) console.log('page errors:\n' + b.logs.join('\n'));

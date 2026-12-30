@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # A JupyterLite site with this extension, kernels given as labextension folders or wheels, and the test
 # notebooks: bash test/e2e/build-site.sh OUT KERNEL...
-#   bash test/e2e/build-site.sh /tmp/site ../qurio/packages/jupyterlite/jupyterlite_qurio_kernel/labextension \
-#     ../qurio/packages/jupyter/qurio_kernel/labextension
+#   bash test/e2e/build-site.sh /tmp/site ../quiri/packages/jupyterlite/jupyterlite_quiri_kernel/labextension \
+#     ../quiri/packages/jupyter/quiri_kernel/labextension
 # Needs python with jupyterlab 4.6 and jupyterlite-core 0.8; build the extension first (npm run build).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"

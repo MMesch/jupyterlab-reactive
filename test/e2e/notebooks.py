@@ -10,7 +10,7 @@ def notebook(kernel, language, cells):
     }
 
 NOTEBOOKS = {
-    "qurio.ipynb": notebook("qurio", "qurio", [
+    "quiri.ipynb": notebook("quiri", "quiri", [
         "x := 2",
         "y := x * 10",
         "z := y + 1",

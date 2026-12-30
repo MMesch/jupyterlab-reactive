@@ -26,7 +26,7 @@ And, optionally, after each run:
 
 Who supplies the facts or the graph:
 
-- the kernel itself (a compiler knows them exactly: qurio, PureScript), or
+- the kernel itself (a compiler knows them exactly: quiri, PureScript), or
 - a bolt-on analyser loaded into an existing kernel, answering the same messages (for ipykernel:
   `%load_ext jupyterlab_reactive`). Other languages can have their own bolt-ons.
 
@@ -206,7 +206,7 @@ What a use of a name refers to when several cells define it (with `supplies: "fa
 
 - `unique`: a name may be defined by one cell only. A second definition is a conflict, shown in the view
   and refused before the cell reaches the kernel. Cycles are refused the same way. (PureScript)
-- `page`: the nearest definition above the use, in page order. (qurio)
+- `page`: the nearest definition above the use, in page order. (quiri)
 - `last`: Python's: whatever ran last wins, wherever it is on the page. Planning follows page order, as
   under `page`, because the point is that the notebook looks like a run from top to bottom. The front
   end knows which cells ran in which order, and where the definition a cell actually saw is not the one
@@ -236,7 +236,7 @@ It joins two earlier versions by the same author into one extension that works w
 - jupyterlite-purescript-kernel's reactive notebooks and dependency view (comm `purescript.reactive`):
   facts from the compiler, unique names, effects and handles, the view and the side panel
 - jupyterlab-mobile's run plans (comm `jupyter.run_plan`): prerequisites, previews, mark and rerun
-  modes, the Python analyser, and qurio's kernel, which answers them today
+  modes, the Python analyser, and quiri's kernel, which answers them today
 
-Both move to this protocol (the Python analyser and qurio send facts instead of plans); their old comm
+Both move to this protocol (the Python analyser and quiri send facts instead of plans); their old comm
 targets keep working for one release.

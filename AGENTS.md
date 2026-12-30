@@ -48,11 +48,11 @@ Notes for anyone changing the code, people and coding assistants alike.
 ```
 bash test/e2e/build-site.sh /tmp/site KERNEL_LABEXTENSION_OR_WHEEL...   # a JupyterLite site
 python3 -m http.server 8811 -d /tmp/site &
-node test/e2e/run.mjs 8811 qurio [--mobile] [--shots DIR]               # or: purescript
+node test/e2e/run.mjs 8811 quiri [--mobile] [--shots DIR]               # or: purescript
 ```
 
-- qurio: build mmesch/qurio (`bash build.sh`), then pass
-  `packages/jupyterlite/jupyterlite_qurio_kernel/labextension` and `packages/jupyter/qurio_kernel/labextension`.
+- quiri: build mmesch/quiri (`bash build.sh`), then pass
+  `packages/jupyterlite/jupyterlite_quiri_kernel/labextension` and `packages/jupyter/quiri_kernel/labextension`.
 - PureScript: `bash test/e2e/purescript-kernel.sh /tmp/purescript` builds the kernel with
   `purescript-kernel.patch` (its protocol plugin, offered upstream) and prints the folder to pass.
 - JupyterLab with ipykernel and the Python analyser: `python3 test/e2e/ipykernel.py [--phone]` (starts its
