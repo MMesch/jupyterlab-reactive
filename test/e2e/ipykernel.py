@@ -247,6 +247,36 @@ try:
             page.wait_for_selector(".jp-reactive-panel .jp-reactive-node", timeout=10000)
             page.wait_for_timeout(400)
 
+        # ---- a restart and a kernel change: the page opens its comm with the (new) kernel (#4)
+        if PHONE and page.evaluate("!!document.querySelector('.jp-reactive-panel')?.isConnected && document.querySelector('.jp-reactive-panel').classList.contains('jp-reactive-full')"):
+            page.locator(".jp-reactive-back").tap()
+            page.wait_for_timeout(500)
+        NBJ = "[...window.jupyterapp.shell.widgets('main')].find(w => w.content?.widgets)"
+        reconnect = page.evaluate(f"""(async () => {{
+          const nb = {NBJ}; const ctx = nb.sessionContext; const r = globalThis.jupyterlabReactive.get(nb);
+          const opens = k => {{ const seen = []; k.anyMessage.connect((_, a) => {{ if (a.direction === 'send' && a.msg.header.msg_type === 'comm_open') seen.push(a.msg.content.target_name); }}); return seen; }};
+          const idle = () => new Promise(res => {{ const t = setInterval(() => {{ if (ctx.session?.kernel?.status === 'idle') {{ clearInterval(t); res(); }} }}, 100); }});
+          const loadExt = async () => {{ nb.content.activeCellIndex = 0; await window.jupyterapp.commands.execute('notebook:run-cell');
+            for (let i = 0; i < 100 && r.status !== 'on'; i++) await new Promise(res => setTimeout(res, 100)); return r.status; }};
+          const out = {{}};
+          const afterRestart = opens(ctx.session.kernel);
+          await ctx.restartKernel(); await idle(); await new Promise(res => setTimeout(res, 800));
+          out.restartOpens = [...afterRestart];
+          out.restartStatus = await loadExt();
+          const old = ctx.session.kernel;
+          await ctx.changeKernel({{ name: old.name }}); await idle(); await new Promise(res => setTimeout(res, 800));
+          // linked to the new connection (reactive handles kernelChanged before a listener added here could)
+          out.changeLinked = ctx.session.kernel !== old && r.linkedKernel === ctx.session.kernel;
+          out.changeStatus = await loadExt();
+          return out; }})()""")
+        check("restart: the page opens its comm again; after %load_ext it's on", "jupyterlab_reactive" in reconnect["restartOpens"]
+              and reconnect["restartStatus"] == "on", reconnect)
+        check("kernel change: linked to the new kernel; after %load_ext it's on", reconnect["changeLinked"] and reconnect["changeStatus"] == "on", reconnect)
+        if PHONE:
+            page.evaluate("void window.jupyterapp.commands.execute('reactive:graph')")
+            page.wait_for_selector(".jp-reactive-panel .jp-reactive-node", timeout=15000)
+            page.wait_for_timeout(400)
+
         # ---- pinch to zoom (two fingers on the graph)
         if PHONE:
             cdp = page.context.new_cdp_session(page)

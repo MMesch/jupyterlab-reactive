@@ -45,6 +45,7 @@ export class Link {
   private comm: Kernel.IComm | null = null;
   private closed = false;
   private registered = false;
+  private onOpen = (comm: Kernel.IComm, msg: KernelMessage.ICommOpenMsg) => this.adopt(comm, msg);
 
   constructor(
     private kernel: Kernel.IKernelConnection,
@@ -56,7 +57,7 @@ export class Link {
   ) {
     try {
       // A bolt-on loaded after this notebook opened opens the comm from the kernel (PROTOCOL.md).
-      kernel.registerCommTarget(TARGET, (comm, msg) => this.adopt(comm, msg));
+      kernel.registerCommTarget(TARGET, this.onOpen);
       this.registered = true;
     } catch {
       // no comm targets in this kernel connection
@@ -109,12 +110,17 @@ export class Link {
   }
 
   dispose(): void {
-    if (this.open) this.comm!.close();
+    try {
+      if (this.open) this.comm!.close();
+    } catch {
+      // closed already (a restarted kernel's comms are gone): nothing to close
+    }
     this.comm = null;
     this.closed = true;
     if (this.registered && !this.kernel.isDisposed) {
       try {
-        this.kernel.removeCommTarget(TARGET, () => undefined);
+        // the same callback, or JupyterLab keeps the target
+        this.kernel.removeCommTarget(TARGET, this.onOpen);
       } catch {
         // gone with the kernel
       }

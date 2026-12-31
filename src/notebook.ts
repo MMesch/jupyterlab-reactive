@@ -58,13 +58,26 @@ export class ReactiveNotebook {
   private timer = 0;
   private disposed = false;
   private linkedKernel: unknown = null;
+  /** restarting: the comm is to be opened again once the kernel is idle */
+  private restarted = false;
+  /** the kernel opened the comm itself since the last restart */
+  private adoptedSinceRestart = false;
 
   constructor(readonly panel: NotebookPanel) {
     const ctx = panel.sessionContext;
     ctx.ready.then(() => this.connect());
-    ctx.kernelChanged.connect(() => this.connect());
+    // the new kernel from the signal: session.kernel can still be the old one when it fires (#4)
+    ctx.kernelChanged.connect((_, args) => this.connect(args.newValue));
     ctx.statusChanged.connect((_, s) => {
-      if (s === 'restarting' || s === 'autorestarting') this.restart();
+      if (s === 'restarting' || s === 'autorestarting') {
+        this.restart();
+        this.restarted = true;
+      } else if (this.restarted && s === 'idle') {
+        // A restart keeps the connection but the new kernel has no comm: open it again, unless the
+        // kernel opened one itself meanwhile (PROTOCOL.md, Transport) (#4)
+        this.restarted = false;
+        if (!this.adoptedSinceRestart) this.connect(undefined, true);
+      }
     });
     panel.content.model?.contentChanged.connect(() => this.schedule());
     NotebookActions.executionScheduled.connect(this.onScheduled, this);
@@ -86,11 +99,12 @@ export class ReactiveNotebook {
 
   // ------------------------------------------------------------------ the kernel
 
-  private connect(): void {
-    const kernel = this.panel.sessionContext.session?.kernel;
+  /** Link to a kernel (by default the session's); `force`: again, to the same kernel (after a restart). */
+  private connect(given?: Kernel.IKernelConnection | null, force = false): void {
+    const kernel = given !== undefined ? given : this.panel.sessionContext.session?.kernel;
     // `ready` and `kernelChanged` both fire for the first kernel: one comm per kernel, else the
     // kernel's answer to the first open (a close, without the analyser) finds the comm gone.
-    if (this.link && this.linkedKernel === kernel) return;
+    if (!force && this.link && this.linkedKernel === kernel) return;
     this.link?.dispose();
     this.link = null;
     this.linkedKernel = kernel ?? null;
@@ -112,7 +126,8 @@ export class ReactiveNotebook {
         this.update();
       },
       () => {
-        // the kernel opened the comm (a bolt-on loaded now): it has not seen our cells
+        // the kernel opened the comm (a bolt-on loaded now, or after a restart): it has not seen our cells
+        this.adoptedSinceRestart = true;
         const all = this.cellList();
         this.sources = new Map(all.map(c => [c.id, c.source ?? '']));
         this.link?.send({ type: 'cells', cells: all });
@@ -122,6 +137,7 @@ export class ReactiveNotebook {
   }
 
   private restart(): void {
+    this.adoptedSinceRestart = false;
     this.tracker.forget();
     this.history = [];
     this.inFlight.clear();
