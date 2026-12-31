@@ -1,7 +1,8 @@
-# xeus-python for a JupyterLite site (jupyterlite-xeus builds it from emscripten-forge)
+# xeus-python for a JupyterLite site (jupyterlite-xeus builds it from emscripten-forge). The 6x channel
+# has xeus-python 1.x, with swatter, its debugger that works in the browser.
 name: xeus-python-kernel
 channels:
-  - https://repo.prefix.dev/emscripten-forge-dev
-  - https://repo.prefix.dev/conda-forge
+  - https://prefix.dev/emscripten-forge-6x
+  - https://prefix.dev/conda-forge
 dependencies:
   - xeus-python
