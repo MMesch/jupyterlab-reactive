@@ -27,6 +27,10 @@
     "reactive",
     "notebook"
   ],
+  "homepage": "https://github.com/mmesch/jupyterlab-reactive",
+  "bugs": {
+    "url": "https://github.com/mmesch/jupyterlab-reactive/issues"
+  },
   "author": "the jupyterlab-reactive contributors",
   "repository": {
     "type": "git",
@@ -56,7 +60,7 @@
     "extension": true,
     "outputDir": "jupyterlab_reactive/labextension",
     "_build": {
-      "load": "static/remoteEntry.9b8b0c33e0d467e8.js",
+      "load": "static/remoteEntry.88b86c60f7f98dc4.js",
       "extension": "./extension",
       "style": "./style"
     }

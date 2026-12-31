@@ -309,7 +309,7 @@ export class ReactiveNotebook {
     this.inFlight.add(id);
     let ok = false;
     try {
-      const reply = await CodeCell.execute(cell, this.panel.sessionContext);
+      const reply = await this.runKeepingHeight(cell);
       ok = !reply || reply.content.status === 'ok';
     } catch {
       ok = false;
@@ -321,6 +321,22 @@ export class ReactiveNotebook {
     return ok;
   }
 
+  /**
+   * Run a cell without the page jumping: JupyterLab clears a cell's outputs
+   * as its run starts, so the cell shrinks and everything below moves, then
+   * grows back. The cell keeps its height until the run ends (issue #2).
+   */
+  private async runKeepingHeight(cell: CodeCell): ReturnType<typeof CodeCell.execute> {
+    const node = cell.node;
+    const held = cell.model.outputs.length > 0 && node.isConnected;
+    if (held) node.style.minHeight = `${node.offsetHeight}px`;
+    try {
+      return await CodeCell.execute(cell, this.panel.sessionContext);
+    } finally {
+      if (held) requestAnimationFrame(() => (node.style.minHeight = ''));
+    }
+  }
+
   /** run the stale cells a cell needs (the button of prerequisites: offer) */
   async runPrerequisites(id: string): Promise<void> {
     if (!this.graph) return;
@@ -328,7 +344,7 @@ export class ReactiveNotebook {
       const cell = this.widget(c);
       if (!(cell instanceof CodeCell)) continue;
       this.inFlight.add(c);
-      const reply = await CodeCell.execute(cell, this.panel.sessionContext).catch(() => undefined);
+      const reply = await this.runKeepingHeight(cell).catch(() => undefined);
       const ok = !!reply && reply.content.status === 'ok';
       this.finished(c, ok);
       this.update();
