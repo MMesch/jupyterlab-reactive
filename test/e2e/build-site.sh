@@ -28,5 +28,14 @@ cat > "$work/jupyter_lite_config.json" <<JSON
 JSON
 rm -rf "$out"
 (cd "$work" && jupyter lite build > build.log 2>&1) || { grep -inE "error|exception|traceback|failed|not found|conflict" "$work/build.log" | tail -40; tail -60 "$work/build.log"; exit 1; }
-if [ -n "${XEUS_ENV:-}" ]; then grep -iE "xeus|xpython|environment|empack" "$work/build.log" | tail -20; fi
+if [ -n "${XEUS_ENV:-}" ]; then grep -iE "xeus-python-[0-9]|xpython|Failed" "$work/build.log" | tail -5; fi
+# JupyterLite 0.10's alpha doesn't carry jupyter-lite.json into the output: expose the app for the tests
+python3 - "$out" <<'PY'
+import json, sys, pathlib
+for f in [pathlib.Path(sys.argv[1]) / "jupyter-lite.json", pathlib.Path(sys.argv[1]) / "lab" / "jupyter-lite.json"]:
+    if f.exists():
+        d = json.loads(f.read_text())
+        d.setdefault("jupyter-config-data", {})["exposeAppInBrowser"] = True
+        f.write_text(json.dumps(d, indent=2))
+PY
 echo "built $out"

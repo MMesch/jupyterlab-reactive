@@ -26,8 +26,20 @@ def check(name, ok, detail=None):
     print(("PASS " if ok else "FAIL ") + name + ("" if ok or detail is None else f"  {detail}"), flush=True)
 
 
-handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=SITE)
-handler.log_message = lambda *a: None
+class Isolated(http.server.SimpleHTTPRequestHandler):
+    """Cross-origin isolation: the kernel can only answer while stopped with it (SharedArrayBuffer)."""
+
+    def end_headers(self):
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        super().end_headers()
+
+    def log_message(self, *a):
+        pass
+
+
+handler = functools.partial(Isolated, directory=SITE)
 server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), handler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 
@@ -60,8 +72,10 @@ try:
             raise
         kernel = page.evaluate(f"{NB}.sessionContext.session.kernel.name")
         check("the notebook runs on JupyterLite's xeus-python", kernel == "xpython", kernel)
-        info = page.evaluate(f"{NB}.sessionContext.session.kernel.info.then(i => JSON.stringify({{debugger: i.debugger, impl: i.implementation, version: i.implementation_version}}))")
+        info = page.evaluate(f"{NB}.sessionContext.session.kernel.info.then(i => ({{debugger: i.debugger, features: i.supported_features, impl: i.implementation, version: i.implementation_version}}))")
         print("   kernel info:", info, flush=True)
+        check("xeus-python 1.x, with a debugger (swatter)", str(info.get("version", "")).startswith("1.")
+              and (info.get("debugger") or "debugger" in (info.get("features") or [])), info)
 
         run(page, 0)
         try:
