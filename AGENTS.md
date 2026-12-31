@@ -34,7 +34,7 @@ Notes for anyone changing the code, people and coding assistants alike.
   cell's own request right after, so they are ahead of it in the kernel's queue), dependents one by one
   after `executed`, through `CodeCell.execute`. The cell executor is not replaced.
 - `src/view/`: `cells.ts` (stale marks, `+N` under the prompt, the line under each cell, upstream and
-  downstream highlights), `panel.ts` (the cell graph: side panel, or full screen on a narrow screen; node states, the card, find a name), `layout.ts` (rows for it, tested). Layout,
+  downstream highlights), `panel.ts` (the cell graph: side panel, or full screen on a narrow screen; node states, the card, find a name), `layout.ts` (its three layouts: notebook order with headings and arc lanes, by depth, around a cell; `test/layout.test.mjs`). Layout,
   drawing and colours come from jupyterlite-purescript-kernel's dependency view.
 - `jupyterlab_reactive/analyser.py`: the Python analyser for ipykernel (`%load_ext jupyterlab_reactive`):
   facts from the source after IPython's transforms; loaded in a cell, it opens the comm itself

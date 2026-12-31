@@ -6,10 +6,50 @@ import type { CodeCell } from '@jupyterlab/cells';
 import { Widget } from '@lumino/widgets';
 import { downstream, upstream } from '../graph/index.js';
 import type { ReactiveNotebook } from '../notebook.js';
-import { layout } from './layout.js';
+import { LAYOUTS, LayoutKind, aroundLayout, depthLayout, pageLayout } from './layout.js';
 import { ref } from './cells.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
+/** room per lane of arcs (notebook order) */
+const LANE = 9;
+const KIND_KEY = 'jupyterlab-reactive:graph-layout';
+
+function loadKind(): LayoutKind {
+  try {
+    const k = window.localStorage.getItem(KIND_KEY);
+    if (LAYOUTS.some(l => l.kind === k)) return k as LayoutKind;
+  } catch {
+    // no storage here: the default
+  }
+  return 'page';
+}
+
+function saveKind(k: LayoutKind): void {
+  try {
+    window.localStorage.setItem(KIND_KEY, k);
+  } catch {
+    // no storage here: not remembered
+  }
+}
+
+/** For each code cell, the nearest markdown heading above it (its last heading line). */
+function headingsOf(nb: ReactiveNotebook): (id: string) => string | undefined {
+  const under = new Map<string, string>();
+  let current: string | undefined;
+  for (const cell of nb.panel.content.widgets) {
+    const m = cell.model;
+    if (m.type === 'markdown') {
+      const heads = m.sharedModel
+        .getSource()
+        .split('\n')
+        .filter(l => /^#{1,6}\s/.test(l));
+      if (heads.length) current = heads[heads.length - 1].replace(/^#+\s*/, '').trim();
+    } else if (current) {
+      under.set(m.id, current);
+    }
+  }
+  return id => under.get(id);
+}
 const W = 132,
   H = 34,
   GAP_X = 20,
@@ -51,6 +91,9 @@ export class GraphPanel extends Widget {
   private lastActive: string | null = null;
   private query = '';
   private scale = 1;
+  /** how cells are placed (the picker in the bar; remembered in this browser) */
+  private kind: LayoutKind = loadKind();
+  private picker = h('select', 'jp-reactive-layout');
   private scrollToFocus = false;
   private _full = false;
 
@@ -89,7 +132,28 @@ export class GraphPanel extends Widget {
       };
       return b;
     };
-    this.bar.append(this.backButton, this.find, zoom(1 / 1.25, 'Zoom out', '−'), zoom(1.25, 'Zoom in', '+'));
+    for (const l of LAYOUTS) {
+      const o = h('option', '', l.label);
+      o.value = l.kind;
+      o.title = l.caption;
+      this.picker.append(o);
+    }
+    this.picker.value = this.kind;
+    this.picker.title = 'Layout';
+    this.picker.setAttribute('aria-label', 'Layout of the graph');
+    this.picker.onchange = () => {
+      this.kind = this.picker.value as LayoutKind;
+      saveKind(this.kind);
+      this.scrollToFocus = true;
+      this.update();
+    };
+    this.bar.append(
+      this.backButton,
+      this.find,
+      this.picker,
+      zoom(1 / 1.25, 'Zoom out', '−'),
+      zoom(1.25, 'Zoom in', '+')
+    );
     this.node.append(this.bar, this.found, this.canvas, this.card);
   }
 
@@ -338,10 +402,30 @@ export class GraphPanel extends Widget {
 
   private svg(nb: ReactiveNotebook, order: string[], matches: { defs: Set<string>; uses: Set<string> }): SVGSVGElement {
     const g = nb.graph!;
-    const places = layout(order, g.edges);
-    const pos = new Map(places.map(p => [p.id, { x: PAD + p.column * (W + GAP_X), y: PAD + p.layer * (H + GAP_Y) }]));
-    const width = PAD * 2 + (Math.max(...places.map(p => p.column)) + 1) * (W + GAP_X) - GAP_X + 100;
-    const height = PAD * 2 + (Math.max(...places.map(p => p.layer)) + 1) * (H + GAP_Y) - GAP_Y;
+    const page = this.kind === 'page' || (this.kind === 'around' && !this.focus);
+    // By depth and around a cell, a row wraps at what fits the panel (at least two)
+    const room = this.canvas.clientWidth / this.scale - PAD * 2 - 60;
+    const fit = room > 0 ? Math.max(2, Math.floor((room + GAP_X) / (W + GAP_X))) : Infinity;
+    // Notebook order leaves out a global cell's edges to every later cell (its node says global)
+    const shown = page ? g.edges.filter(e => e.kind !== 'global') : g.edges;
+    const plan =
+      this.kind === 'depth'
+        ? depthLayout(order, shown, fit)
+        : this.kind === 'around' && this.focus
+          ? aroundLayout(order, shown, this.focus, fit)
+          : pageLayout(order, shown, headingsOf(nb));
+    // Notebook order: rows close together (edges are arcs on the right, not between rows)
+    const ROW = page ? H + 12 : H + GAP_Y;
+    const places = plan.places;
+    const pos = new Map(places.map(p => [p.id, { x: PAD + p.column * (W + GAP_X), y: PAD + p.layer * ROW }]));
+    const lanes = Math.max(0, ...plan.lanes) + 1;
+    const rows = Math.max(0, ...places.map(p => p.layer), ...plan.sections.map(x => x.layer)) + 1;
+    const width =
+      PAD * 2 +
+      (Math.max(...places.map(p => p.column)) + 1) * (W + GAP_X) -
+      GAP_X +
+      (page ? 24 + lanes * LANE + 90 : 100);
+    const height = PAD * 2 + rows * ROW - (ROW - H);
     const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>) => {
       const e = document.createElementNS(SVG, tag);
       for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
@@ -369,15 +453,28 @@ export class GraphPanel extends Widget {
     }
     svg.appendChild(defs);
 
+    for (const sec of plan.sections) {
+      const y = PAD + sec.layer * ROW + H / 2 + 4;
+      const t = el('text', { x: PAD, y, class: 'jp-reactive-section' });
+      t.textContent = sec.title.length > 34 ? sec.title.slice(0, 33) + '…' : sec.title;
+      svg.appendChild(t);
+      svg.appendChild(el('line', { x1: PAD, x2: PAD + W, y1: y + 6, y2: y + 6, class: 'jp-reactive-section-rule' }));
+    }
     const focus = this.focus;
     const up = focus ? upstream(g.up, focus) : new Set<string>();
     const down = focus ? downstream(g.down, focus) : new Set<string>();
-    for (const e of g.edges) {
+    shown.forEach((e, index) => {
       const a = pos.get(e.from),
         b = pos.get(e.to);
-      if (!a || !b) continue;
+      if (!a || !b) return;
       let d: string, lx: number, ly: number;
-      if (b.y > a.y && b.y - a.y <= H + GAP_Y) {
+      if (page) {
+        // an arc on the right, in its lane (short arcs nearest)
+        const [x1, y1, x2, y2] = [a.x + W, a.y + H / 2, b.x + W, b.y + H / 2];
+        const bulge = x1 + 16 + Math.max(0, plan.lanes[index]) * LANE;
+        d = `M ${x1} ${y1} C ${bulge} ${y1}, ${bulge} ${y2}, ${x2} ${y2}`;
+        [lx, ly] = [bulge - 2, (y1 + y2) / 2];
+      } else if (b.y > a.y && b.y - a.y <= H + GAP_Y) {
         const [x1, y1, x2, y2] = [a.x + W / 2, a.y + H, b.x + W / 2, b.y];
         d = `M ${x1} ${y1} C ${x1} ${y1 + GAP_Y / 2}, ${x2} ${y2 - GAP_Y / 2}, ${x2} ${y2}`;
         [lx, ly] = [(x1 + x2) / 2, (y1 + y2) / 2];
@@ -413,10 +510,12 @@ export class GraphPanel extends Widget {
         label.classList.add('jp-reactive-label-tap');
         svg.appendChild(hit);
       }
-      svg.appendChild(label);
-    }
+      // Notebook order: names only on the lit and found edges (the arcs would crowd them)
+      if (!page || lit || carries) svg.appendChild(label);
+    });
     for (const id of order) {
-      const p = pos.get(id)!;
+      const p = pos.get(id);
+      if (!p) continue;
       const s = this.state(nb, id);
       const role =
         id === focus ? ' jp-reactive-active' : up.has(id) ? ' jp-reactive-up' : down.has(id) ? ' jp-reactive-down' : '';

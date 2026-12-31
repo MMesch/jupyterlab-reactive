@@ -40,6 +40,14 @@ for cid, src in [("load", "%load_ext jupyterlab_reactive"), ("x", "x = 1"), ("y"
     c = nbformat.v4.new_code_cell(src)
     c.id = cid
     nb.cells.append(c)
+# appended, so the cells above keep their indexes: a heading and two more users of x (a wide row by depth)
+md = nbformat.v4.new_markdown_cell("## Extras")
+md.id = "extras"
+nb.cells.append(md)
+for cid, src in [("z", "z = x + 2"), ("w", "w = x * 3")]:
+    c = nbformat.v4.new_code_cell(src)
+    c.id = cid
+    nb.cells.append(c)
 nbformat.write(nb, os.path.join(work, "reactive.ipynb"))
 
 env = dict(os.environ, PYTHONPATH=ROOT + os.pathsep + os.environ.get("PYTHONPATH", ""),
@@ -89,7 +97,7 @@ try:
         page.wait_for_function(f"{COUNTS}[3] !== null", timeout=20000)
         page.wait_for_timeout(1500)
         c = page.evaluate(COUNTS)
-        check("running print(y) first runs x and y (prerequisites)", None not in c[1:] and c[1] < c[2] < c[3], c)
+        check("running print(y) first runs x and y (prerequisites)", None not in c[1:4] and c[1] < c[2] < c[3], c)
         out = page.evaluate("window.jupyterapp.shell.currentWidget.content.widgets[3].node.querySelector('.jp-OutputArea').textContent")
         check("print(y) shows y is 10", "y is 10" in out, out)
 
@@ -144,7 +152,7 @@ try:
         page.fill(".jp-reactive-find", "x")
         page.wait_for_timeout(400)
         found = page.evaluate("[document.querySelector('.jp-reactive-found').textContent, [...document.querySelectorAll('.jp-reactive-node-defines')].map(n => n.dataset.cell), [...document.querySelectorAll('.jp-reactive-node-uses')].map(n => n.dataset.cell)]")
-        check("find x: defined in #2, used in #3", found[1] == ["x"] and found[2] == ["y"] and "defined in #2" in found[0], found)
+        check("find x: defined in #2, used in #3, #5, #6", found[1] == ["x"] and found[2] == ["y", "z", "w"] and "defined in #2" in found[0], found)
         page.fill(".jp-reactive-find", "")
         before = page.evaluate(NCOUNTS)
         btn = page.locator(".jp-reactive-card-run")
@@ -160,6 +168,35 @@ try:
             page.wait_for_timeout(600)
             back = page.evaluate("[window.jupyterapp.shell.currentWidget?.constructor?.name, !!document.querySelector('.jp-reactive-panel')?.isConnected, " + NB + ".content.activeCellIndex]")
             check("Back returns to the notebook, on the cell it was on (#2)", back[1] is False and back[2] == 1, back)
+        # ---- layouts: notebook order (default), by depth, around this cell
+        if PHONE:
+            if not page.evaluate("!!document.querySelector('.jp-reactive-panel')?.isConnected"):
+                page.evaluate("void window.jupyterapp.commands.execute('reactive:graph')")
+                page.wait_for_selector(".jp-reactive-panel .jp-reactive-node", timeout=10000)
+        page.wait_for_timeout(400)
+        XS = "Object.fromEntries([...document.querySelectorAll('.jp-reactive-node')].map(n => [n.dataset.cell, n.getAttribute('transform').match(/[\\d.]+/g).map(Number)]))"
+        opts = page.evaluate("[...document.querySelectorAll('.jp-reactive-layout option')].map(o => o.value + ':' + o.selected)")
+        check("layouts: a picker with three, notebook order first", opts == ["page:true", "depth:false", "around:false"], opts)
+        xs = page.evaluate(XS)
+        sections = page.evaluate("[...document.querySelectorAll('.jp-reactive-section')].map(t => t.textContent)")
+        check("notebook order: one column, in page order, under the heading", len({v[0] for v in xs.values()}) == 1
+              and [k for k, _ in sorted(xs.items(), key=lambda kv: kv[1][1])] == ["load", "x", "y", "show", "z", "w"]
+              and sections == ["Extras"], [xs, sections])
+        page.select_option(".jp-reactive-layout", "depth")
+        page.wait_for_timeout(400)
+        xs = page.evaluate(XS)
+        cols = sorted({v[0] for v in xs.values()})
+        check("by depth: cells that use x share rows, wrapped to fit", 1 < len(cols) <= (2 if PHONE else 9)
+              and xs["y"][1] == xs["z"][1] if not PHONE else 1 < len(cols) <= 2, xs)
+        page.evaluate("document.querySelector('.jp-reactive-node[data-cell=\"y\"]').dispatchEvent(new MouseEvent('click', {bubbles: true}))")
+        page.select_option(".jp-reactive-layout", "around")
+        page.wait_for_timeout(400)
+        xs = page.evaluate(XS)
+        check("around y: only what y needs and what needs it", "y" in xs and "show" in xs and "x" in xs
+              and "z" not in xs and "w" not in xs and xs["x"][1] < xs["y"][1] < xs["show"][1], xs)
+        if SHOTS:
+            page.screenshot(path=os.path.join(SHOTS, f"graph-around-{'phone' if PHONE else 'desktop'}.png"))
+        page.select_option(".jp-reactive-layout", "page")
         if SHOTS:
             page.screenshot(path=os.path.join(SHOTS, f"graph-{'phone' if PHONE else 'desktop'}.png"))
         browser.close()

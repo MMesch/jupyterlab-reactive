@@ -119,9 +119,41 @@ body[data-jp-theme-light='false'] {
   color: var(--jp-ui-font-color1);
   font: inherit;
 }
+.jp-reactive-full .jp-reactive-bar {
+  flex-wrap: wrap;
+}
 .jp-reactive-full .jp-reactive-find {
+  order: 10;
+  flex-basis: 100%;
   min-height: 36px;
   font-size: 16px; /* no zoom on focus in iOS */
+}
+.jp-reactive-layout {
+  flex: none;
+  max-width: 34%;
+  min-height: 30px;
+  border: 1px solid var(--jp-border-color1);
+  border-radius: 4px;
+  background: var(--jp-layout-color1);
+  color: var(--jp-ui-font-color1);
+  font: inherit;
+}
+.jp-reactive-full .jp-reactive-layout {
+  min-height: 36px;
+  font-size: 16px;
+}
+.jp-reactive-full .jp-reactive-back {
+  max-width: none;
+  flex: 1;
+  text-align: left;
+}
+.jp-reactive-section {
+  fill: var(--jp-ui-font-color1);
+  font-size: 12px;
+  font-weight: 600;
+}
+.jp-reactive-section-rule {
+  stroke: var(--jp-border-color2);
 }
 .jp-reactive-zoom {
   flex: none;

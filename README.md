@@ -51,7 +51,10 @@ names, not objects: a function that changes an object it was given is not seen a
   state (stale, not run, running, error, ⚡ effects, ⛔ problems, `+N`). Tap a cell for its card: its first
   lines and output, what it uses and from where, what uses it, and **Go to cell** / **Run** (with what it
   needs and its dependents, without moving the notebook). **Find a name** lights the cell that defines it
-  and the cells that use it; tapping an edge finds the names it carries. − / + zoom.
+  and the cells that use it; tapping an edge finds the names it carries. − / + zoom. Three layouts, remembered
+  in the browser: **Notebook** (one cell per row in page order, under the notebook's headings, arrows as arcs on
+  the right; the default), **Depth** (rows by dependency, each cell under what it uses, wrapped to fit) and
+  **Around cell** (only the chosen cell, what it needs above and what needs it below).
 - A toolbar button for the mode: off, mark (dependents only marked) or run. The mode is kept in the
   notebook.
 
