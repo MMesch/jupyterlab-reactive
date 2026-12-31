@@ -75,17 +75,20 @@ try:
             page.wait_for_function(f"(m => m.executionCount && m.executionState === 'idle')({NB}.content.widgets[{i}].model)", timeout=60000)
         page.wait_for_function(f"{NB}.content.widgets[3].node.querySelector('.jp-OutputArea')?.textContent.includes('y is 10')", timeout=60000)
         page.wait_for_timeout(1500)
+        count = lambda i: page.evaluate(f"{NB}.content.widgets[{i}].model.executionCount")
+        before = count(2)
         page.evaluate(f"{NB}.content.widgets[1].model.sharedModel.setSource('x = 2')")
         page.wait_for_timeout(800)
         run(page, 1)
         try:
-            page.wait_for_function(f"{NB}.content.widgets[3].node.querySelector('.jp-OutputArea')?.textContent.includes('y is 20')", timeout=30000)
-            reran = True
+            page.wait_for_function(f"{NB}.content.widgets[2].model.executionCount > {before}", timeout=30000)
         except Exception:
-            reran = False
-        check("editing x and running it re-runs y and print(y)", reran,
-              [outputs(page, 3), page.evaluate(f"(r => [r.status, r.settings, [...r.stale()]])(globalThis.jupyterlabReactive.get({NB}))")])
-
+            pass
+        page.wait_for_timeout(800)
+        stale = page.evaluate(f"[...globalThis.jupyterlabReactive.get({NB}).stale()]")
+        # print(y) has an effect: it isn't re-run by itself, it shows as stale (as with ipykernel)
+        check("editing x and running it re-runs y; print(y), which has an effect, shows as stale",
+              count(2) > before and stale == ["c4"], [before, count(2), stale])
         graph = page.evaluate("(() => { const b = document.querySelector('.jp-reactive-toolbar-graph'); return !!b && !b.hidden; })()")
         check("the Graph button shows", graph)
 
