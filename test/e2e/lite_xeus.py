@@ -61,7 +61,8 @@ try:
         size = {"width": 390, "height": 844} if PHONE else {"width": 1280, "height": 900}
         page = browser.new_context(viewport=size, has_touch=PHONE, is_mobile=PHONE).new_page()
         errors = []
-        page.on("pageerror", lambda e: errors.append(str(e)))
+        # an error's message and the first file in its stack (which code it came from)
+        page.on("pageerror", lambda e: errors.append(f"{e.message} @ {next((l.strip() for l in (e.stack or '').splitlines()[1:] if 'http' in l), '?')}"))
         page.goto(f"http://127.0.0.1:{PORT}/lab/index.html?path=xeus.ipynb")
         page.wait_for_function("window.jupyterapp?.shell?.currentWidget?.context?.path === 'xeus.ipynb'", timeout=90000)
         # the in-browser kernel takes a while to load
