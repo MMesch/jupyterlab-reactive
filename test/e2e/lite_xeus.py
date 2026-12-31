@@ -72,16 +72,19 @@ try:
 
         for i in (1, 2, 3):
             run(page, i)
-            page.wait_for_timeout(300)
+            page.wait_for_function(f"(m => m.executionCount && m.executionState === 'idle')({NB}.content.widgets[{i}].model)", timeout=60000)
         page.wait_for_function(f"{NB}.content.widgets[3].node.querySelector('.jp-OutputArea')?.textContent.includes('y is 10')", timeout=60000)
+        page.wait_for_timeout(1500)
         page.evaluate(f"{NB}.content.widgets[1].model.sharedModel.setSource('x = 2')")
+        page.wait_for_timeout(800)
         run(page, 1)
         try:
             page.wait_for_function(f"{NB}.content.widgets[3].node.querySelector('.jp-OutputArea')?.textContent.includes('y is 20')", timeout=30000)
             reran = True
         except Exception:
             reran = False
-        check("editing x and running it re-runs y and print(y)", reran, outputs(page, 3))
+        check("editing x and running it re-runs y and print(y)", reran,
+              [outputs(page, 3), page.evaluate(f"(r => [r.status, r.settings, [...r.stale()]])(globalThis.jupyterlabReactive.get({NB}))")])
 
         graph = page.evaluate("(() => { const b = document.querySelector('.jp-reactive-toolbar-graph'); return !!b && !b.hidden; })()")
         check("the Graph button shows", graph)
