@@ -30,14 +30,18 @@ export interface Layout {
   /** per edge (same index as the edges given): its lane on the right (notebook order), else -1 */
   lanes: number[];
   kind: LayoutKind;
+  /** by degree: each cell's count (shown on its node) */
+  degree?: Map<string, number>;
 }
 
-export type LayoutKind = 'page' | 'depth' | 'around';
+export type LayoutKind = 'page' | 'depth' | 'around' | 'out' | 'in';
 
 export const LAYOUTS: { kind: LayoutKind; label: string; caption: string }[] = [
   { kind: 'page', label: 'Notebook', caption: 'One cell per row, in notebook order, under its headings' },
   { kind: 'depth', label: 'Depth', caption: 'Rows by dependency: each cell below what it uses' },
-  { kind: 'around', label: 'Around cell', caption: 'Only this cell, what it needs and what needs it' }
+  { kind: 'around', label: 'Around cell', caption: 'Only this cell, what it needs and what needs it' },
+  { kind: 'out', label: 'Most used', caption: 'One cell per row, the cells most others use first' },
+  { kind: 'in', label: 'Most inputs', caption: 'One cell per row, the cells that use the most others first' }
 ];
 
 const inOrder = (order: string[], edges: Edge[]) => {
@@ -81,6 +85,22 @@ export function pageLayout(order: string[], edges: Edge[], headings?: (id: strin
     lanes[s.i] = lane;
   }
   return { places, sections, lanes, kind: 'page' };
+}
+
+/**
+ * One cell per row, ordered by degree: `out`, by how many other cells use it (its dependents);
+ * `in`, by how many cells it uses. Distinct cells are counted, not names; ties keep page order.
+ * Edges are arcs in lanes, as in notebook order; a heading row on top says what the order is.
+ */
+export function degreeLayout(order: string[], edges: Edge[], by: 'out' | 'in'): Layout {
+  const { position, edges: es } = inOrder(order, edges);
+  const count = new Map<string, Set<string>>(order.map(id => [id, new Set()]));
+  for (const e of es) (by === 'out' ? count.get(e.from) : count.get(e.to))!.add(by === 'out' ? e.to : e.from);
+  const n = (id: string) => count.get(id)!.size;
+  const sorted = [...order].sort((a, b) => n(b) - n(a) || position.get(a)! - position.get(b)!);
+  const title = by === 'out' ? 'Most used first' : 'Most inputs first';
+  const l = pageLayout(sorted, edges, () => title);
+  return { ...l, kind: by, degree: new Map(order.map(id => [id, n(id)])) };
 }
 
 /** Rows by dependency; within a row, under what each cell uses; rows wrap at `maxColumns`. */

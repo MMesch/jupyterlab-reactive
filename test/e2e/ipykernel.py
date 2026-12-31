@@ -176,7 +176,7 @@ try:
         page.wait_for_timeout(400)
         XS = "Object.fromEntries([...document.querySelectorAll('.jp-reactive-node')].map(n => [n.dataset.cell, n.getAttribute('transform').match(/[\\d.]+/g).map(Number)]))"
         opts = page.evaluate("[...document.querySelectorAll('.jp-reactive-layout option')].map(o => o.value + ':' + o.selected)")
-        check("layouts: a picker with three, notebook order first", opts == ["page:true", "depth:false", "around:false"], opts)
+        check("layouts: a picker with five, notebook order first", opts == ["page:true", "depth:false", "around:false", "out:false", "in:false"], opts)
         xs = page.evaluate(XS)
         sections = page.evaluate("[...document.querySelectorAll('.jp-reactive-section')].map(t => t.textContent)")
         check("notebook order: one column, in page order, under the heading", len({v[0] for v in xs.values()}) == 1
@@ -199,6 +199,50 @@ try:
         page.select_option(".jp-reactive-layout", "page")
         if SHOTS:
             page.screenshot(path=os.path.join(SHOTS, f"graph-{'phone' if PHONE else 'desktop'}.png"))
+
+        # ---- by degree: most used first (x: used by y, z, w)
+        page.select_option(".jp-reactive-layout", "out")
+        page.wait_for_timeout(400)
+        rows = page.evaluate("[...document.querySelectorAll('.jp-reactive-node')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(n => [n.dataset.cell, n.querySelector('.jp-reactive-node-title').textContent])")
+        check("most used: x first, with its count", rows[0][0] == "x" and rows[0][1].endswith("· 3"), rows)
+
+        # ---- problems drawn on the graph. Python's rule (last) has no conflicts or cycles, so add one of
+        # each to the live graph and redraw: w defines z again; show and y use each other.
+        page.evaluate("""(() => { const nb = [...window.jupyterapp.shell.widgets('main')].find(w => w.content?.widgets);
+          const r = globalThis.jupyterlabReactive.get(nb); const g = r.graph;
+          g.problems.push({ cell: 'w', kind: 'conflict', message: 'z is defined in #5 already', with: ['z'], names: ['z'] });
+          g.edges.push({ from: 'show', to: 'y', kind: 'name', why: ['q'] });
+          g.problems.push({ cell: 'y', kind: 'cycle', message: 'the cells #3, #4 depend on each other', with: ['show'] });
+          g.problems.push({ cell: 'show', kind: 'cycle', message: 'the cells #3, #4 depend on each other', with: ['y'] }); })()""")
+        page.select_option(".jp-reactive-layout", "page")
+        page.wait_for_timeout(400)
+        drawn = page.evaluate("""[[...document.querySelectorAll('.jp-reactive-conflict')].map(p => p.dataset.cells),
+          [...document.querySelectorAll('.jp-reactive-label-problem')].map(t => t.textContent),
+          document.querySelectorAll('.jp-reactive-edge.jp-reactive-cycle').length]""")
+        check("problems: a red link between the two cells defining z, labelled z, and the cycle's edges red",
+              drawn[0] == ["w z"] and "z" in drawn[1] and drawn[2] == 2, drawn)
+        if SHOTS:
+            page.screenshot(path=os.path.join(SHOTS, f"graph-problems-{'phone' if PHONE else 'desktop'}.png"))
+        lbl = page.locator("text.jp-reactive-label-problem", has_text="z").first
+        lbl.dispatch_event("click")
+        page.wait_for_timeout(300)
+        card = page.evaluate("document.querySelector('.jp-reactive-card:not([hidden])')?.textContent || ''")
+        check("tapping the conflict opens the cell that is blocked (#6)", card.startswith("#6") and "already" in card, card[:120])
+
+        # ---- pinch to zoom (two fingers on the graph)
+        if PHONE:
+            cdp = page.context.new_cdp_session(page)
+            r = page.evaluate("(r => [r.left + r.width / 2, r.top + r.height / 2])(document.querySelector('.jp-reactive-canvas').getBoundingClientRect())")
+            w0 = page.evaluate("+document.querySelector('.jp-reactive-graph').getAttribute('width')")
+            pts = lambda d: [{"x": r[0] - d, "y": r[1], "id": 1}, {"x": r[0] + d, "y": r[1], "id": 2}]
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": pts(30)})
+            for d in range(36, 76, 6):
+                cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": pts(d)})
+                page.wait_for_timeout(30)
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+            page.wait_for_timeout(500)
+            w1 = page.evaluate("+document.querySelector('.jp-reactive-graph').getAttribute('width')")
+            check("pinch: spreading two fingers zooms the graph in", w1 > w0 * 1.5, [w0, w1])
         browser.close()
 finally:
     server.terminate()

@@ -1,7 +1,7 @@
 // The graph's three layouts (src/view/layout.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pageLayout, depthLayout, aroundLayout, layout } from '../lib/view/layout.js';
+import { pageLayout, depthLayout, aroundLayout, degreeLayout, layout } from '../lib/view/layout.js';
 
 const e = (from, to, why = ['x']) => ({ from, to, kind: 'name', why });
 const at = l => Object.fromEntries(l.places.map(p => [p.id, [p.layer, p.column]]));
@@ -84,4 +84,25 @@ test('around a cell: a longer path puts a cell further up; no cell gives noteboo
 test('around a cell: a cycle ends, and a cell in it is placed once', () => {
   const l = aroundLayout(['p', 'q'], [e('p', 'q'), e('q', 'p')], 'p');
   assert.equal(l.places.length, 2);
+});
+
+test('by degree: most used first, or most inputs first; distinct cells counted, ties in page order', () => {
+  // load is used by four cells; a and b by one each. Two names from load to a count once.
+  const es = [...edges, e('load', 'a', ['y'])];
+  const out = degreeLayout(order, es, 'out');
+  const rows = l =>
+    l.places
+      .slice()
+      .sort((p, q) => p.layer - q.layer)
+      .map(p => p.id);
+  assert.deepEqual(rows(out), ['load', 'a', 'b', 'c', 'd', 'a2', 'b2']);
+  assert.equal(out.degree.get('load'), 4);
+  assert.deepEqual(out.sections, [{ layer: 0, title: 'Most used first' }]);
+  const inn = degreeLayout(order, es, 'in');
+  // every cell but load uses one other: page order after it, load (none) last
+  assert.deepEqual(rows(inn), ['a', 'b', 'c', 'd', 'a2', 'b2', 'load']);
+  assert.ok(
+    out.lanes.every(x => x >= 0),
+    'every edge gets a lane'
+  );
 });

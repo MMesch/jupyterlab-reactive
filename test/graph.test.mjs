@@ -30,6 +30,11 @@ test('unique: a second definition is a conflict and cannot run; a use may refer 
   const g = fromFacts([cell('1', [], ['x']), cell('2', ['x']), cell('3', ['x'])], 'unique');
   assert.deepEqual(edges(g), ['2->1:name:x']);
   assert.equal(g.problems[0].kind, 'conflict');
+  assert.deepEqual(
+    [g.problems[0].with, g.problems[0].names],
+    [['2'], ['x']],
+    'the cell it conflicts with, and the name'
+  );
   assert.ok(g.blocked.has('3'));
   assert.ok('refused' in plan(g, new Tracker(), '3'));
   // rank follows dependencies, not the page
@@ -41,6 +46,13 @@ test('unique: cells that depend on each other form a cycle, and none of them run
   assert.deepEqual(
     g.problems.map(p => p.kind),
     ['cycle', 'cycle']
+  );
+  assert.deepEqual(
+    g.problems.map(p => [p.cell, p.with]),
+    [
+      ['1', ['2']],
+      ['2', ['1']]
+    ]
   );
   assert.ok('refused' in plan(g, new Tracker(), '1'));
   // the cell that needs them may run, without them

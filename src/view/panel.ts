@@ -6,7 +6,7 @@ import type { CodeCell } from '@jupyterlab/cells';
 import { Widget } from '@lumino/widgets';
 import { downstream, upstream } from '../graph/index.js';
 import type { ReactiveNotebook } from '../notebook.js';
-import { LAYOUTS, LayoutKind, aroundLayout, depthLayout, pageLayout } from './layout.js';
+import { LAYOUTS, LayoutKind, aroundLayout, degreeLayout, depthLayout, pageLayout } from './layout.js';
 import { ref } from './cells.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -155,6 +155,80 @@ export class GraphPanel extends Widget {
       zoom(1.25, 'Zoom in', '+')
     );
     this.node.append(this.bar, this.found, this.canvas, this.card);
+    this.watchPinch();
+  }
+
+  /**
+   * Pinch to zoom the graph (two fingers on it), between 0.5 and 2: the drawing is resized as the
+   * fingers move, keeping the point between them in place, and redrawn when they lift.
+   */
+  private watchPinch(): void {
+    const touches = new Map<number, { x: number; y: number }>();
+    let start: { dist: number; scale: number; mid: { x: number; y: number }; scroll: { x: number; y: number } } | null =
+      null;
+    const dist = () => {
+      const [a, b] = [...touches.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    const mid = () => {
+      const [a, b] = [...touches.values()];
+      const r = this.canvas.getBoundingClientRect();
+      return { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+    };
+    this.canvas.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch') return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) {
+        start = {
+          dist: dist(),
+          scale: this.scale,
+          mid: mid(),
+          scroll: { x: this.canvas.scrollLeft, y: this.canvas.scrollTop }
+        };
+      }
+    });
+    this.canvas.addEventListener('pointermove', e => {
+      if (!touches.has(e.pointerId)) return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (!start || touches.size !== 2 || start.dist < 10) return;
+      e.preventDefault();
+      const scale = Math.min(2, Math.max(0.5, (start.scale * dist()) / start.dist));
+      const svg = this.canvas.querySelector('svg');
+      if (!svg) return;
+      const box = svg.viewBox.baseVal;
+      svg.setAttribute('width', String(Math.round(box.width * scale)));
+      svg.setAttribute('height', String(Math.round(box.height * scale)));
+      // the point that was under the fingers stays under them
+      const m = mid();
+      this.canvas.scrollLeft = (start.scroll.x + start.mid.x) * (scale / start.scale) - m.x;
+      this.canvas.scrollTop = (start.scroll.y + start.mid.y) * (scale / start.scale) - m.y;
+      this.pinched = scale;
+    });
+    const end = (e: PointerEvent) => {
+      touches.delete(e.pointerId);
+      if (start && touches.size < 2) {
+        start = null;
+        if (this.pinched !== null) {
+          const [x, y] = [this.canvas.scrollLeft, this.canvas.scrollTop];
+          this.scale = Math.round(this.pinched * 100) / 100;
+          this.pinched = null;
+          this.update();
+          requestAnimationFrame(() => {
+            this.canvas.scrollLeft = x;
+            this.canvas.scrollTop = y;
+          });
+        }
+      }
+    };
+    this.canvas.addEventListener('pointerup', end);
+    this.canvas.addEventListener('pointercancel', end);
+  }
+
+  private pinched: number | null = null;
+
+  /** The zoom (1: actual size). */
+  get zoom(): number {
+    return this.scale;
   }
 
   /** Full screen (a phone): a bar with the way back to the notebook. */
@@ -402,7 +476,9 @@ export class GraphPanel extends Widget {
 
   private svg(nb: ReactiveNotebook, order: string[], matches: { defs: Set<string>; uses: Set<string> }): SVGSVGElement {
     const g = nb.graph!;
-    const page = this.kind === 'page' || (this.kind === 'around' && !this.focus);
+    // one cell per row with arcs on the right: notebook order, and the orders by degree
+    const page =
+      this.kind === 'page' || this.kind === 'out' || this.kind === 'in' || (this.kind === 'around' && !this.focus);
     // By depth and around a cell, a row wraps at what fits the panel (at least two)
     const room = this.canvas.clientWidth / this.scale - PAD * 2 - 60;
     const fit = room > 0 ? Math.max(2, Math.floor((room + GAP_X) / (W + GAP_X))) : Infinity;
@@ -413,15 +489,30 @@ export class GraphPanel extends Widget {
         ? depthLayout(order, shown, fit)
         : this.kind === 'around' && this.focus
           ? aroundLayout(order, shown, this.focus, fit)
-          : pageLayout(order, shown, headingsOf(nb));
+          : this.kind === 'out' || this.kind === 'in'
+            ? degreeLayout(order, shown, this.kind)
+            : pageLayout(order, shown, headingsOf(nb));
+    // Problems: the cells of each cycle (their edges are drawn red) and the conflicts (a red dashed
+    // link between the two cells defining the same name; there is no edge between them)
+    const cycleOf = new Map<string, string>();
+    for (const p of g.problems)
+      if (p.kind === 'cycle') cycleOf.set(p.cell, [p.cell, ...(p.with ?? [])].sort().join(' '));
+    const conflicts = g.problems.filter(p => p.kind === 'conflict' && p.with?.length);
     // Notebook order: rows close together (edges are arcs on the right, not between rows)
     const ROW = page ? H + 12 : H + GAP_Y;
     const places = plan.places;
-    const pos = new Map(places.map(p => [p.id, { x: PAD + p.column * (W + GAP_X), y: PAD + p.layer * ROW }]));
+    // one cell per row: conflict links go on the left, which needs room
+    const conflictLabel = (p: { names?: string[] }) => {
+      const t = (p.names ?? []).join(', ');
+      return t.length > 12 ? t.slice(0, 11) + '…' : t;
+    };
+    const LEFT = page && conflicts.length ? 28 + 7 * Math.max(...conflicts.map(p => conflictLabel(p).length)) : 0;
+    const pos = new Map(places.map(p => [p.id, { x: PAD + LEFT + p.column * (W + GAP_X), y: PAD + p.layer * ROW }]));
     const lanes = Math.max(0, ...plan.lanes) + 1;
     const rows = Math.max(0, ...places.map(p => p.layer), ...plan.sections.map(x => x.layer)) + 1;
     const width =
       PAD * 2 +
+      LEFT +
       (Math.max(...places.map(p => p.column)) + 1) * (W + GAP_X) -
       GAP_X +
       (page ? 24 + lanes * LANE + 90 : 100);
@@ -438,7 +529,7 @@ export class GraphPanel extends Widget {
       class: `jp-reactive-graph${this.query ? ' jp-reactive-finding' : ''}`
     });
     const defs = el('defs', {});
-    for (const kind of ['name', 'handle', 'global']) {
+    for (const kind of ['name', 'handle', 'global', 'problem']) {
       const m = el('marker', {
         id: `jp-reactive-arrow-${kind}`,
         viewBox: '0 0 10 10',
@@ -455,10 +546,43 @@ export class GraphPanel extends Widget {
 
     for (const sec of plan.sections) {
       const y = PAD + sec.layer * ROW + H / 2 + 4;
-      const t = el('text', { x: PAD, y, class: 'jp-reactive-section' });
+      const t = el('text', { x: PAD + LEFT, y, class: 'jp-reactive-section' });
       t.textContent = sec.title.length > 34 ? sec.title.slice(0, 33) + '…' : sec.title;
       svg.appendChild(t);
-      svg.appendChild(el('line', { x1: PAD, x2: PAD + W, y1: y + 6, y2: y + 6, class: 'jp-reactive-section-rule' }));
+      svg.appendChild(
+        el('line', { x1: PAD + LEFT, x2: PAD + LEFT + W, y1: y + 6, y2: y + 6, class: 'jp-reactive-section-rule' })
+      );
+    }
+    for (const p of conflicts) {
+      const a = pos.get(p.cell),
+        b = pos.get(p.with![0]);
+      if (!a || !b) continue;
+      let d: string, lx: number, ly: number;
+      if (page) {
+        const [x, y1, y2] = [a.x, a.y + H / 2, b.y + H / 2];
+        const bulge = x - 20;
+        d = `M ${x} ${y1} C ${bulge} ${y1}, ${bulge} ${y2}, ${x} ${y2}`;
+        [lx, ly] = [bulge - 2, (y1 + y2) / 2];
+      } else {
+        const [x1, y1, x2, y2] = [a.x + W / 2, a.y + H / 2, b.x + W / 2, b.y + H / 2];
+        d = `M ${x1} ${y1} L ${x2} ${y2}`;
+        [lx, ly] = [(x1 + x2) / 2 + 4, (y1 + y2) / 2];
+      }
+      const link = el('path', { d, class: 'jp-reactive-conflict', 'data-cells': `${p.cell} ${p.with![0]}` });
+      const hit = el('path', { d, class: 'jp-reactive-edge-hit' });
+      const tip = el('title', {});
+      tip.textContent = `${ref(nb, p.cell)}: ${p.message}`;
+      hit.appendChild(tip);
+      hit.addEventListener('click', () => this.focusOn(p.cell));
+      const label = el('text', {
+        x: lx,
+        y: ly + 3,
+        class: 'jp-reactive-label jp-reactive-label-problem',
+        'text-anchor': page ? 'end' : 'start'
+      });
+      label.textContent = conflictLabel(p);
+      label.addEventListener('click', () => this.focusOn(p.cell));
+      svg.append(link, hit, label);
     }
     const focus = this.focus;
     const up = focus ? upstream(g.up, focus) : new Set<string>();
@@ -487,12 +611,13 @@ export class GraphPanel extends Widget {
       }
       const kind = e.kind === 'handle' || e.kind === 'global' ? e.kind : 'name';
       const lit = (e.from === focus || up.has(e.from)) && (e.to === focus || down.has(e.to) || up.has(e.to));
+      const inCycle = !!cycleOf.get(e.from) && cycleOf.get(e.from) === cycleOf.get(e.to);
       const carries = this.query && kind !== 'global' && e.why.includes(this.query);
       svg.appendChild(
         el('path', {
           d,
-          class: `jp-reactive-edge jp-reactive-edge-${kind}${lit ? ' jp-reactive-lit' : ''}${carries ? ' jp-reactive-carries' : ''}`,
-          'marker-end': `url(#jp-reactive-arrow-${kind})`
+          class: `jp-reactive-edge jp-reactive-edge-${kind}${lit ? ' jp-reactive-lit' : ''}${carries ? ' jp-reactive-carries' : ''}${inCycle ? ' jp-reactive-cycle' : ''}`,
+          'marker-end': `url(#jp-reactive-arrow-${inCycle ? 'problem' : kind})`
         })
       );
       const label = el('text', { x: lx + 4, y: ly + 3, class: `jp-reactive-label jp-reactive-label-${kind}` });
@@ -511,7 +636,8 @@ export class GraphPanel extends Widget {
         svg.appendChild(hit);
       }
       // Notebook order: names only on the lit and found edges (the arcs would crowd them)
-      if (!page || lit || carries) svg.appendChild(label);
+      if (inCycle) label.classList.add('jp-reactive-label-problem');
+      if (!page || lit || carries || inCycle) svg.appendChild(label);
     });
     for (const id of order) {
       const p = pos.get(id);
@@ -541,7 +667,10 @@ export class GraphPanel extends Widget {
       node.appendChild(el('rect', { width: W, height: H, rx: 5 }));
       const f = nb.factsOf(id);
       const title = el('text', { x: 8, y: 14, class: 'jp-reactive-node-title' });
-      title.textContent = `${ref(nb, id)}${s.effect ? ' ⚡' : ''}${s.problems.length ? ' ⛔' : ''}`;
+      const deg = plan.degree?.get(id);
+      title.textContent =
+        `${ref(nb, id)}${s.effect ? ' ⚡' : ''}${s.problems.length ? ' ⛔' : ''}` +
+        (deg !== undefined ? ` · ${deg}` : '');
       const status = el('text', { x: W - 8, y: 14, class: 'jp-reactive-node-status', 'text-anchor': 'end' });
       const word = s.running ? 'running' : s.error ? 'error' : s.stale ? 'stale' : s.neverRun ? 'not run' : '';
       status.textContent = [word, s.plus ? `+${s.plus}` : ''].filter(Boolean).join(' ');

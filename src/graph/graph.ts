@@ -33,6 +33,10 @@ export interface Problem {
   cell: string;
   kind: 'conflict' | 'cycle' | 'error' | 'kernel';
   message: string;
+  /** the other cells: the one that defines the name already (conflict), the cells of the cycle */
+  with?: string[];
+  /** the names involved (conflict) */
+  names?: string[];
 }
 
 export interface Node {
@@ -73,7 +77,13 @@ export function fromFacts(cells: CellFacts[], rule: NamingRule): Graph {
         const d = definer.get(n);
         if (d === undefined) definer.set(n, c.id);
         else if (d !== c.id) {
-          problems.push({ cell: c.id, kind: 'conflict', message: `${n} is defined in #${label(cells, d)} already` });
+          problems.push({
+            cell: c.id,
+            kind: 'conflict',
+            message: `${n} is defined in #${label(cells, d)} already`,
+            with: [d],
+            names: [n]
+          });
           blocked.add(c.id);
         }
       }
@@ -235,7 +245,12 @@ function finish(
   for (const cycle of cycles(order, down)) {
     const names = cycle.map(id => `#${order.indexOf(id) + 1}`).join(', ');
     for (const id of cycle) {
-      problems.push({ cell: id, kind: 'cycle', message: `the cells ${names} depend on each other` });
+      problems.push({
+        cell: id,
+        kind: 'cycle',
+        message: `the cells ${names} depend on each other`,
+        with: cycle.filter(other => other !== id)
+      });
       blocked.add(id);
     }
   }
