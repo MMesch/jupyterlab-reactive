@@ -180,7 +180,11 @@ try:
         page.wait_for_timeout(400)
         XS = "Object.fromEntries([...document.querySelectorAll('.jp-reactive-node')].map(n => [n.dataset.cell, n.getAttribute('transform').match(/[\\d.]+/g).map(Number)]))"
         opts = page.evaluate("[...document.querySelectorAll('.jp-reactive-layout option')].map(o => o.value + ':' + o.selected)")
-        check("layouts: a picker with five, notebook order first", opts == ["page:true", "depth:false", "around:false", "out:false", "in:false"], opts)
+        check("layouts: a picker with six, notebook order first", opts == ["page:true", "depth:false", "around:false", "out:false", "in:false", "close:false"], opts)
+        names = page.evaluate("[...document.querySelectorAll('.jp-reactive-layout option')].map(o => o.textContent)")
+        legend = page.evaluate("document.querySelector('.jp-reactive-legend')?.textContent || ''")
+        check("the picker says Levels (not Depth); the legend says what boxes and arrows are", "Levels" in names and "Depth" not in names
+              and "One box per code cell" in legend and "uses a name" in legend, [names, legend])
         xs = page.evaluate(XS)
         sections = page.evaluate("[...document.querySelectorAll('.jp-reactive-section')].map(t => t.textContent)")
         check("notebook order: one column, in page order, under the heading", len({v[0] for v in xs.values()}) == 1
@@ -192,6 +196,10 @@ try:
         cols = sorted({v[0] for v in xs.values()})
         check("by depth: cells that use x share rows, wrapped to fit", 1 < len(cols) <= (2 if PHONE else 9)
               and xs["y"][1] == xs["z"][1] if not PHONE else 1 < len(cols) <= 2, xs)
+        # names only on the arrows of the cell in focus (they overlapped when all were shown)
+        labels = page.evaluate("""[...document.querySelectorAll('.jp-reactive-label')].map(t => t.textContent)""")
+        lit = page.evaluate("document.querySelectorAll('.jp-reactive-edge.jp-reactive-lit, .jp-reactive-edge.jp-reactive-cycle').length")
+        check("levels: names only on the arrows of the cell in focus", len(labels) <= lit, [labels, lit])
         page.evaluate("document.querySelector('.jp-reactive-node[data-cell=\"y\"]').dispatchEvent(new MouseEvent('click', {bubbles: true}))")
         page.select_option(".jp-reactive-layout", "around")
         page.wait_for_timeout(400)
@@ -200,6 +208,17 @@ try:
               and "z" not in xs and "w" not in xs and xs["x"][1] < xs["y"][1] < xs["show"][1], xs)
         if SHOTS:
             page.screenshot(path=os.path.join(SHOTS, f"graph-around-{'phone' if PHONE else 'desktop'}.png"))
+        # closeness: a force layout; no box overlaps another, and on a phone it fits across
+        page.select_option(".jp-reactive-layout", "close")
+        page.wait_for_timeout(500)
+        boxes = page.evaluate("""[...document.querySelectorAll('.jp-reactive-node rect')].map(r => { const b = r.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; })""")
+        overlap = [(i, j) for i in range(len(boxes)) for j in range(i) if boxes[i][0] < boxes[j][2] - 1 and boxes[j][0] < boxes[i][2] - 1 and boxes[i][1] < boxes[j][3] - 1 and boxes[j][1] < boxes[i][3] - 1]
+        wide = page.evaluate("[+document.querySelector('.jp-reactive-graph').getAttribute('width'), document.querySelector('.jp-reactive-canvas').clientWidth]")
+        check("closeness: every cell drawn, no box overlaps another", len(boxes) == 6 and not overlap, [len(boxes), overlap])
+        if PHONE:
+            check("closeness on a phone: about as wide as the screen", wide[0] <= wide[1] * 1.15, wide)
+        if SHOTS:
+            page.screenshot(path=os.path.join(SHOTS, f"graph-close-{'phone' if PHONE else 'desktop'}.png"))
         page.select_option(".jp-reactive-layout", "page")
         if SHOTS:
             page.screenshot(path=os.path.join(SHOTS, f"graph-{'phone' if PHONE else 'desktop'}.png"))

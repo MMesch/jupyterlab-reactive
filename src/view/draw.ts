@@ -4,7 +4,7 @@
 // jupyterlite-purescript-kernel's dependency view (BSD-3, same author).
 import { downstream, upstream } from '../graph/index.js';
 import type { ReactiveNotebook } from '../notebook.js';
-import { LayoutKind, aroundLayout, degreeLayout, depthLayout, pageLayout } from './layout.js';
+import { LayoutKind, aroundLayout, degreeLayout, depthLayout, forceLayout, pageLayout } from './layout.js';
 import { ref } from './cells.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -76,10 +76,13 @@ export function drawGraph(input: DrawInput): SVGSVGElement {
   // By depth and around a cell, a row wraps at what fits the panel (at least two)
   const room = input.width / input.scale - PAD * 2 - 60;
   const fit = room > 0 ? Math.max(2, Math.floor((room + GAP_X) / (W + GAP_X))) : Infinity;
-  // Notebook order leaves out a global cell's edges to every later cell (its node says global)
-  const shown = page ? g.edges.filter(e => e.kind !== 'global') : g.edges;
-  const plan =
-    input.kind === 'depth'
+  // Notebook order and closeness leave out a global cell's edges to every later cell (its node says
+  // global): they'd crowd the arcs, and pull every cell towards it
+  const shown = page || input.kind === 'close' ? g.edges.filter(e => e.kind !== 'global') : g.edges;
+  const close = input.kind === 'close';
+  const plan = close
+    ? forceLayout(order, shown, W, H, room > 0 ? room + 60 : 360)
+    : input.kind === 'depth'
       ? depthLayout(order, shown, fit)
       : input.kind === 'around' && input.focus
         ? aroundLayout(order, shown, input.focus, fit)
@@ -100,16 +103,29 @@ export function drawGraph(input: DrawInput): SVGSVGElement {
     return t.length > 12 ? t.slice(0, 11) + '…' : t;
   };
   const LEFT = page && conflicts.length ? 28 + 7 * Math.max(...conflicts.map(p => conflictLabel(p).length)) : 0;
-  const pos = new Map(places.map(p => [p.id, { x: PAD + LEFT + p.column * (W + GAP_X), y: PAD + p.layer * ROW }]));
+  // a box's top left: from its row and column, or (closeness) from its centre
+  const pos = new Map(
+    places.map(p => {
+      const c = plan.at?.get(p.id);
+      return [
+        p.id,
+        c
+          ? { x: PAD + c.x - W / 2, y: PAD + c.y - H / 2 }
+          : { x: PAD + LEFT + p.column * (W + GAP_X), y: PAD + p.layer * ROW }
+      ];
+    })
+  );
   const lanes = Math.max(0, ...plan.lanes) + 1;
   const rows = Math.max(0, ...places.map(p => p.layer), ...plan.sections.map(x => x.layer)) + 1;
-  const width =
-    PAD * 2 +
-    LEFT +
-    (Math.max(...places.map(p => p.column)) + 1) * (W + GAP_X) -
-    GAP_X +
-    (page ? 24 + lanes * LANE + 90 : 100);
-  const height = PAD * 2 + rows * ROW - (ROW - H);
+  const boxes = [...pos.values()];
+  const width = close
+    ? PAD * 2 + Math.max(...boxes.map(b => b.x + W)) - PAD
+    : PAD * 2 +
+      LEFT +
+      (Math.max(...places.map(p => p.column)) + 1) * (W + GAP_X) -
+      GAP_X +
+      (page ? 24 + lanes * LANE + 90 : 100);
+  const height = close ? PAD * 2 + Math.max(...boxes.map(b => b.y + H)) - PAD : PAD * 2 + rows * ROW - (ROW - H);
   const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>) => {
     const e = document.createElementNS(SVG, tag);
     for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
@@ -185,7 +201,19 @@ export function drawGraph(input: DrawInput): SVGSVGElement {
       b = pos.get(e.to);
     if (!a || !b) return;
     let d: string, lx: number, ly: number;
-    if (page) {
+    if (close) {
+      // straight, from box edge to box edge
+      const [cx1, cy1, cx2, cy2] = [a.x + W / 2, a.y + H / 2, b.x + W / 2, b.y + H / 2];
+      const clip = (dx: number, dy: number) => {
+        const t = Math.min(dx ? W / 2 / Math.abs(dx) : Infinity, dy ? H / 2 / Math.abs(dy) : Infinity);
+        return Math.min(1, t);
+      };
+      const [ddx, ddy] = [cx2 - cx1, cy2 - cy1];
+      const t1 = clip(ddx, ddy);
+      const [x1, y1, x2, y2] = [cx1 + ddx * t1, cy1 + ddy * t1, cx2 - ddx * t1, cy2 - ddy * t1];
+      d = `M ${x1} ${y1} L ${x2} ${y2}`;
+      [lx, ly] = [(x1 + x2) / 2, (y1 + y2) / 2];
+    } else if (page) {
       // an arc on the right, in its lane (short arcs nearest)
       const [x1, y1, x2, y2] = [a.x + W, a.y + H / 2, b.x + W, b.y + H / 2];
       const bulge = x1 + 16 + Math.max(0, plan.lanes[index]) * LANE;
@@ -228,9 +256,10 @@ export function drawGraph(input: DrawInput): SVGSVGElement {
       label.classList.add('jp-reactive-label-tap');
       svg.appendChild(hit);
     }
-    // Notebook order: names only on the lit and found edges (the arcs would crowd them)
     if (inCycle) label.classList.add('jp-reactive-label-problem');
-    if (!page || lit || carries || inCycle) svg.appendChild(label);
+    // names only where they're asked about (the cell in focus, a name searched, a cycle): everywhere
+    // else they'd crowd and overlap; tapping an edge shows its names
+    if (lit || carries || inCycle) svg.appendChild(label);
   });
   for (const id of order) {
     const p = pos.get(id);

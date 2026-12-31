@@ -52,12 +52,15 @@ names, not objects: a function that changes an object it was given is not seen a
   state (stale, not run, running, error, ⚡ effects, ⛔ problems, `+N`). Tap a cell for its card: its first
   lines and output, what it uses and from where, what uses it, and **Go to cell** / **Run** (with what it
   needs and its dependents, without moving the notebook). **Find a name** lights the cell that defines it
-  and the cells that use it; tapping an edge finds the names it carries. Five layouts, remembered in the browser: **Notebook** (one cell per row in page order,
-  under the notebook's headings, arrows as arcs on the right; the default), **Depth** (rows by dependency,
-  each cell under what it uses, wrapped to fit), **Around cell** (only the chosen cell, what it needs above
-  and what needs it below), **Most used** and **Most inputs** (one cell per row, by how many cells use it or
-  it uses, the count on each cell). Problems are drawn: a cycle's arrows in red, and a red dashed link
-  labelled with the name between two cells that define the same name. Pinch to zoom, or − / +.
+  and the cells that use it; tapping an edge finds the names it carries. Six layouts, remembered in the browser; a line under the bar says what the drawing shows (one box per
+  code cell, an arrow: it uses a name defined there) and how the layout places the cells. **Notebook** (one cell
+  per row in page order, under the notebook's headings, arrows as arcs on the right; the default), **Levels**
+  (each cell one row below the cells it uses, wrapped to fit), **Around cell** (only the chosen cell, what it
+  needs above and what needs it below), **Most used** and **Most inputs** (one cell per row, by how many cells
+  use it or it uses, the count on each cell), **Closeness** (a force layout: connected cells drawn close
+  together, as wide as the screen). Names show on the arrows of the cell in focus and of a name searched for.
+  Problems are drawn: a cycle's arrows in red, and a red dashed link labelled with the name between two cells
+  that define the same name. Pinch to zoom, or − / +.
 - A toolbar button for the mode: off, mark (dependents only marked) or run. The mode is kept in the
   notebook.
 

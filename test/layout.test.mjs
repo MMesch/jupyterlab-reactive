@@ -1,7 +1,7 @@
 // The graph's three layouts (src/view/layout.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pageLayout, depthLayout, aroundLayout, degreeLayout, layout } from '../lib/view/layout.js';
+import { pageLayout, depthLayout, aroundLayout, degreeLayout, forceLayout, layout } from '../lib/view/layout.js';
 
 const e = (from, to, why = ['x']) => ({ from, to, kind: 'name', why });
 const at = l => Object.fromEntries(l.places.map(p => [p.id, [p.layer, p.column]]));
@@ -105,4 +105,35 @@ test('by degree: most used first, or most inputs first; distinct cells counted, 
     out.lanes.every(x => x >= 0),
     'every edge gets a lane'
   );
+});
+
+test('closeness: deterministic, no overlaps, joined cells nearer than unrelated ones, about as wide as asked', () => {
+  // two clusters: a chain a1-a2-a3 and a chain b1-b2-b3, nothing between them
+  const o = ['a1', 'b1', 'a2', 'b2', 'a3', 'b3'];
+  const es = [e('a1', 'a2'), e('a2', 'a3'), e('b1', 'b2'), e('b2', 'b3')];
+  const W = 132,
+    H = 34;
+  const l = forceLayout(o, es, W, H, 360);
+  const again = forceLayout(o, es, W, H, 360);
+  assert.deepEqual([...l.at], [...again.at], 'the same notebook, the same drawing');
+  const p = id => l.at.get(id);
+  for (let i = 0; i < o.length; i++)
+    for (let j = i + 1; j < o.length; j++) {
+      const [a, b] = [p(o[i]), p(o[j])];
+      assert.ok(Math.abs(a.x - b.x) >= W || Math.abs(a.y - b.y) >= H, `${o[i]} and ${o[j]} overlap`);
+    }
+  const d = (x, y) => Math.hypot(p(x).x - p(y).x, p(x).y - p(y).y);
+  const joined = (d('a1', 'a2') + d('a2', 'a3') + d('b1', 'b2') + d('b2', 'b3')) / 4;
+  const apart = (d('a1', 'b1') + d('a2', 'b2') + d('a3', 'b3') + d('a1', 'b3')) / 4;
+  assert.ok(joined < apart, `joined ${joined.toFixed(0)} < unrelated ${apart.toFixed(0)}`);
+  const xs = o.map(id => p(id).x);
+  assert.ok(Math.max(...xs) - Math.min(...xs) <= 360 * 2.5, 'not much wider than asked');
+});
+
+test('closeness: fast enough for a big notebook (300 cells)', () => {
+  const o = Array.from({ length: 300 }, (_, i) => `c${i}`);
+  const es = o.slice(1).map((id, i) => e(o[Math.floor(i / 3)], id));
+  const t0 = performance.now();
+  forceLayout(o, es, 132, 34, 360);
+  assert.ok(performance.now() - t0 < 3000, `${Math.round(performance.now() - t0)} ms`);
 });

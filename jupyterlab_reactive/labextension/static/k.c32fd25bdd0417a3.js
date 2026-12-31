@@ -169,6 +169,13 @@ body[data-jp-theme-light='false'] {
   width: 36px;
   min-height: 36px;
 }
+.jp-reactive-legend {
+  flex: none;
+  padding: 4px 10px;
+  color: var(--jp-ui-font-color2);
+  font-size: var(--jp-ui-font-size0);
+  line-height: 1.4;
+}
 .jp-reactive-found {
   flex: none;
   padding: 6px 10px;

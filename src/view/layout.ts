@@ -32,16 +32,19 @@ export interface Layout {
   kind: LayoutKind;
   /** by degree: each cell's count (shown on its node) */
   degree?: Map<string, number>;
+  /** closeness: each cell's centre in pixels (instead of rows and columns) */
+  at?: Map<string, { x: number; y: number }>;
 }
 
-export type LayoutKind = 'page' | 'depth' | 'around' | 'out' | 'in';
+export type LayoutKind = 'page' | 'depth' | 'around' | 'out' | 'in' | 'close';
 
 export const LAYOUTS: { kind: LayoutKind; label: string; caption: string }[] = [
-  { kind: 'page', label: 'Notebook', caption: 'One cell per row, in notebook order, under its headings' },
-  { kind: 'depth', label: 'Depth', caption: 'Rows by dependency: each cell below what it uses' },
-  { kind: 'around', label: 'Around cell', caption: 'Only this cell, what it needs and what needs it' },
-  { kind: 'out', label: 'Most used', caption: 'One cell per row, the cells most others use first' },
-  { kind: 'in', label: 'Most inputs', caption: 'One cell per row, the cells that use the most others first' }
+  { kind: 'page', label: 'Notebook', caption: 'In notebook order, under its headings' },
+  { kind: 'depth', label: 'Levels', caption: 'Each cell one row below the cells it uses' },
+  { kind: 'around', label: 'Around cell', caption: 'Only this cell, what it needs above, what needs it below' },
+  { kind: 'out', label: 'Most used', caption: 'The cells most others use first' },
+  { kind: 'in', label: 'Most inputs', caption: 'The cells that use the most others first' },
+  { kind: 'close', label: 'Closeness', caption: 'Connected cells drawn close together' }
 ];
 
 const inOrder = (order: string[], edges: Edge[]) => {
@@ -241,4 +244,112 @@ export function aroundLayout(order: string[], edges: Edge[], focus: string | nul
 /** The old entry point: rows by dependency, no wrapping. */
 export function layout(order: string[], edges: Edge[]): Place[] {
   return depthLayout(order, edges).places;
+}
+
+/**
+ * Closeness: a force layout (Fruchterman and Reingold) of boxes `w` by `h`: every two cells push each
+ * other apart, cells joined by an edge pull together, and all are pulled gently to the middle (so
+ * unconnected groups stay near), with cooling. Deterministic: cells start on a
+ * spiral in page order. `width` is the room across (the drawing stays about that wide). Afterwards
+ * overlapping boxes are pushed apart. Centres in pixels from (0, 0).
+ */
+export function forceLayout(
+  order: string[],
+  edges: Edge[],
+  w: number,
+  h: number,
+  width = 360,
+  iterations = 300
+): Layout {
+  const { edges: es } = inOrder(order, edges);
+  const n = order.length;
+  const index = new Map(order.map((id, i) => [id, i]));
+  const k = Math.max(w, h) * 0.9; // about the distance two joined cells settle at
+  const xs = new Float64Array(n),
+    ys = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    // a spiral, in page order: neighbours on the page start near each other
+    const a = i * 2.4;
+    const r = k * 0.6 * Math.sqrt(i + 1);
+    xs[i] = r * Math.cos(a);
+    ys[i] = r * Math.sin(a);
+  }
+  const pairs = es.map(e => [index.get(e.from)!, index.get(e.to)!] as const);
+  let t = k * 2;
+  const dx = new Float64Array(n),
+    dy = new Float64Array(n);
+  for (let it = 0; it < iterations; it++) {
+    dx.fill(0);
+    dy.fill(0);
+    for (let i = 0; i < n; i++)
+      for (let j = i + 1; j < n; j++) {
+        let ex = xs[i] - xs[j],
+          ey = ys[i] - ys[j];
+        let d2 = ex * ex + ey * ey;
+        if (d2 < 0.01) {
+          ex = 0.1 * (i - j);
+          ey = 0.1;
+          d2 = ex * ex + ey * ey;
+        }
+        const f = (k * k) / d2; // push: k² / d, along the unit vector
+        dx[i] += ex * f;
+        dy[i] += ey * f;
+        dx[j] -= ex * f;
+        dy[j] -= ey * f;
+      }
+    for (const [a, b] of pairs) {
+      const ex = xs[a] - xs[b],
+        ey = ys[a] - ys[b];
+      const d = Math.sqrt(ex * ex + ey * ey) || 0.01;
+      const f = d / k; // pull: d² / k, along the unit vector
+      dx[a] -= ex * f;
+      dy[a] -= ey * f;
+      dx[b] += ex * f;
+      dy[b] += ey * f;
+    }
+    // a pull towards the middle (gravity), or unconnected groups push each other far away
+    for (let i = 0; i < n; i++) {
+      const r = Math.sqrt(xs[i] * xs[i] + ys[i] * ys[i]) || 1;
+      dx[i] -= ((xs[i] / r) * (r * r)) / (k * 8);
+      dy[i] -= ((ys[i] / r) * (r * r)) / (k * 8);
+    }
+    for (let i = 0; i < n; i++) {
+      const d = Math.sqrt(dx[i] * dx[i] + dy[i] * dy[i]) || 1;
+      const step = Math.min(d, t);
+      xs[i] += (dx[i] / d) * step;
+      ys[i] += (dy[i] / d) * step;
+    }
+    t = Math.max(k * 0.02, t * 0.97);
+  }
+  // About `width` across (a phone): squeeze across, keeping the shape's order; room is made downwards.
+  let lo = Infinity,
+    hi = -Infinity;
+  for (let i = 0; i < n; i++) {
+    lo = Math.min(lo, xs[i]);
+    hi = Math.max(hi, xs[i]);
+  }
+  const room = Math.max(width - w, 0);
+  if (hi - lo > room) for (let i = 0; i < n; i++) xs[i] = lo + ((xs[i] - lo) * room) / (hi - lo || 1);
+  // no two boxes overlap (a gap of 8 px): pushed apart up and down, so the width holds
+  const byY = order.map((_, i) => i).sort((a, b) => ys[a] - ys[b] || a - b);
+  for (let a = 0; a < n; a++)
+    for (let b = 0; b < a; b++) {
+      const i = byY[a],
+        j = byY[b];
+      if (Math.abs(xs[i] - xs[j]) < w + 8 && ys[i] - ys[j] < h + 8) ys[i] = ys[j] + h + 8;
+    }
+  let minX = Infinity,
+    minY = Infinity;
+  for (let i = 0; i < n; i++) {
+    minX = Math.min(minX, xs[i]);
+    minY = Math.min(minY, ys[i]);
+  }
+  const at = new Map(order.map((id, i) => [id, { x: xs[i] - minX + w / 2, y: ys[i] - minY + h / 2 }]));
+  return {
+    places: order.map((id, i) => ({ id, layer: i, column: 0 })),
+    sections: [],
+    lanes: edges.map(() => -1),
+    kind: 'close',
+    at
+  };
 }

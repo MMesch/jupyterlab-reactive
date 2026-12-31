@@ -64,6 +64,8 @@ export class GraphPanel extends Widget {
   private backButton = h('button', 'jp-reactive-back');
   private find = h('input', 'jp-reactive-find');
   private found = h('div', 'jp-reactive-found');
+  /** what the drawing shows: boxes and arrows, and how this layout places them */
+  private legend = h('div', 'jp-reactive-legend');
   private canvas = h('div', 'jp-reactive-canvas');
   private card = h('div', 'jp-reactive-card');
 
@@ -117,7 +119,7 @@ export class GraphPanel extends Widget {
       zoom(1 / 1.25, 'Zoom out', '−'),
       zoom(1.25, 'Zoom in', '+')
     );
-    this.node.append(this.bar, this.found, this.canvas, this.card);
+    this.node.append(this.bar, this.legend, this.found, this.canvas, this.card);
     this.watchPinch();
   }
 
@@ -236,6 +238,8 @@ export class GraphPanel extends Widget {
     const nb = this.nb;
     this.canvas.textContent = '';
     this.found.textContent = '';
+    const how = LAYOUTS.find(l => l.kind === this.kind)?.caption ?? '';
+    this.legend.textContent = `One box per code cell; an arrow: it uses a name defined there. ${how}.`;
     this.card.textContent = '';
     this.card.hidden = true;
     this.found.hidden = true;
