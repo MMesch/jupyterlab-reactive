@@ -45,7 +45,13 @@ names, not objects: a function that changes an object it was given is not seen a
   it would run.
 - **Show Cell Dependencies** (command palette): under each cell what it uses and from where, which cells
   use it, effects through shared handles; the cells upstream (blue) and downstream (green) of the active
-  cell; the cell graph in the side panel.
+  cell; and the cell graph.
+- **Graph** (notebook toolbar; on a phone with jupyterlab-mobile, in More): the cell graph, in the side
+  panel on a wide screen and full screen on a phone, with a way back to the notebook. Each cell shows its
+  state (stale, not run, running, error, ⚡ effects, ⛔ problems, `+N`). Tap a cell for its card: its first
+  lines and output, what it uses and from where, what uses it, and **Go to cell** / **Run** (with what it
+  needs and its dependents, without moving the notebook). **Find a name** lights the cell that defines it
+  and the cells that use it; tapping an edge finds the names it carries. − / + zoom.
 - A toolbar button for the mode: off, mark (dependents only marked) or run. The mode is kept in the
   notebook.
 

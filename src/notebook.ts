@@ -307,6 +307,7 @@ export class ReactiveNotebook {
       return false;
     }
     this.inFlight.add(id);
+    this._changed.emit();
     let ok = false;
     try {
       const reply = await this.runKeepingHeight(cell);
@@ -335,6 +336,37 @@ export class ReactiveNotebook {
     } finally {
       if (held) requestAnimationFrame(() => (node.style.minHeight = ''));
     }
+  }
+
+  /**
+   * Run a cell from outside the notebook (the graph's Run): what it needs
+   * first and its dependents after, as a run from its ▶ would, one cell at a
+   * time, without selecting or scrolling. Without a graph, just the cell.
+   */
+  async run(id: string): Promise<void> {
+    const cell = this.widget(id);
+    if (!(cell instanceof CodeCell) || this.inFlight.has(id)) return;
+    this.sync();
+    const p = this.active && this.graph ? plan(this.graph, this.tracker, id, this.settings) : null;
+    if (!p || 'refused' in p) {
+      this.inFlight.add(id);
+      this._changed.emit();
+      const reply = await this.runKeepingHeight(cell).catch(() => undefined);
+      this.finished(id, !!reply && reply.content.status === 'ok');
+      this.update();
+      return;
+    }
+    await this.drain(p);
+  }
+
+  /** a cell is running or queued (by the user or a reactive run) */
+  isRunning(id: string): boolean {
+    return this.inFlight.has(id);
+  }
+
+  /** a cell ran since the kernel started */
+  hasRun(id: string): boolean {
+    return this.tracker.hasRun(id);
   }
 
   /** run the stale cells a cell needs (the button of prerequisites: offer) */

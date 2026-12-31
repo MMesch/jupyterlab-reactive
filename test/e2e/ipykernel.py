@@ -108,6 +108,60 @@ try:
         if SHOTS:
             os.makedirs(SHOTS, exist_ok=True)
             page.screenshot(path=os.path.join(SHOTS, f"ipykernel-{'phone' if PHONE else 'desktop'}.png"))
+
+        # ---- the cell graph (issue #3)
+        page.evaluate("(() => { const w = window.jupyterapp.shell.currentWidget; w.content.activeCellIndex = 1; })()")
+        mobile = PHONE and page.evaluate("!!document.querySelector('#jpm-nav')")
+        NB = "[...window.jupyterapp.shell.widgets('main')].find(w => w.content?.widgets)"
+        NCOUNTS = f"{NB}.content.widgets.map(c => c.model.executionCount)"
+        if mobile:
+            # jupyterlab-mobile lists the notebook toolbar's buttons in More
+            page.locator('#jpm-nav [data-target="more"]').tap()
+            page.wait_for_timeout(700)
+            items = page.evaluate("[...document.querySelectorAll('.jpm-sheet-item')].map(e => e.textContent.trim())")
+            check("phone: Graph is in More", any(i.startswith("Graph") for i in items), items)
+            page.locator(".jpm-sheet-item", has_text="Graph").first.tap()
+        else:
+            shown = page.evaluate("(() => { const b = document.querySelector('.jp-reactive-toolbar-graph'); return !!b && !b.hidden; })()")
+            check("Graph in the notebook toolbar", shown)
+            page.locator(".jp-reactive-toolbar-graph").first.click()
+        page.wait_for_selector(".jp-reactive-panel .jp-reactive-node", timeout=10000)
+        page.wait_for_timeout(500)
+        full = page.evaluate("(() => { const p = document.querySelector('.jp-reactive-panel'); const r = p.getBoundingClientRect(); return [p.classList.contains('jp-reactive-full'), Math.round(r.width), getComputedStyle(p.querySelector('.jp-reactive-back')).display]; })()")
+        if PHONE:
+            check("phone: the graph is full screen with a way back", full[0] and full[1] >= 380 and full[2] != "none", full)
+        else:
+            check("desktop: the graph is in the side panel, no back button", not full[0] and full[2] == "none", full)
+        status = page.evaluate("Object.fromEntries([...document.querySelectorAll('.jp-reactive-node')].map(n => [n.dataset.cell, n.querySelector('.jp-reactive-node-status').textContent]))")
+        check("node states: print(y) shows stale", status.get("show", "").startswith("stale"), status)
+        card = page.evaluate("document.querySelector('.jp-reactive-card:not([hidden])')?.textContent || ''")
+        check("the card opens on the active cell (#2 defines x, used by #3)", "defines x" in card and "used by #3" in card, card[:200])
+        node = page.locator('.jp-reactive-node[data-cell="show"]')
+        node.tap() if PHONE else node.click()
+        page.wait_for_timeout(400)
+        card = page.evaluate("document.querySelector('.jp-reactive-card:not([hidden])')?.textContent || ''")
+        check("tap a node: its card (code, state, what it uses)", "print('y is', y)" in card and "stale" in card and "uses y" in card, card[:250])
+        page.fill(".jp-reactive-find", "x")
+        page.wait_for_timeout(400)
+        found = page.evaluate("[document.querySelector('.jp-reactive-found').textContent, [...document.querySelectorAll('.jp-reactive-node-defines')].map(n => n.dataset.cell), [...document.querySelectorAll('.jp-reactive-node-uses')].map(n => n.dataset.cell)]")
+        check("find x: defined in #2, used in #3", found[1] == ["x"] and found[2] == ["y"] and "defined in #2" in found[0], found)
+        page.fill(".jp-reactive-find", "")
+        before = page.evaluate(NCOUNTS)
+        btn = page.locator(".jp-reactive-card-run")
+        btn.tap() if PHONE else btn.click()
+        page.wait_for_function(f"{NCOUNTS}[3] !== {before[3]}", timeout=20000)
+        page.wait_for_timeout(1000)
+        status = page.evaluate("document.querySelector('.jp-reactive-node[data-cell=\"show\"] .jp-reactive-node-status').textContent")
+        check("Run in the card runs the cell; it is no longer stale", "stale" not in status, status)
+        if PHONE:
+            if SHOTS:
+                page.screenshot(path=os.path.join(SHOTS, "graph-phone-open.png"))
+            page.locator(".jp-reactive-back").tap()
+            page.wait_for_timeout(600)
+            back = page.evaluate("[window.jupyterapp.shell.currentWidget?.constructor?.name, !!document.querySelector('.jp-reactive-panel')?.isConnected, " + NB + ".content.activeCellIndex]")
+            check("Back returns to the notebook, on the cell it was on (#2)", back[1] is False and back[2] == 1, back)
+        if SHOTS:
+            page.screenshot(path=os.path.join(SHOTS, f"graph-{'phone' if PHONE else 'desktop'}.png"))
         browser.close()
 finally:
     server.terminate()

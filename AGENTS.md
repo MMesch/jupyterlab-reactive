@@ -34,13 +34,13 @@ Notes for anyone changing the code, people and coding assistants alike.
   cell's own request right after, so they are ahead of it in the kernel's queue), dependents one by one
   after `executed`, through `CodeCell.execute`. The cell executor is not replaced.
 - `src/view/`: `cells.ts` (stale marks, `+N` under the prompt, the line under each cell, upstream and
-  downstream highlights), `panel.ts` (the side panel graph), `layout.ts` (rows for it, tested). Layout,
+  downstream highlights), `panel.ts` (the cell graph: side panel, or full screen on a narrow screen; node states, the card, find a name), `layout.ts` (rows for it, tested). Layout,
   drawing and colours come from jupyterlite-purescript-kernel's dependency view.
 - `jupyterlab_reactive/analyser.py`: the Python analyser for ipykernel (`%load_ext jupyterlab_reactive`):
   facts from the source after IPython's transforms; loaded in a cell, it opens the comm itself
   (PROTOCOL.md, Transport). `test/python/`: its facts, and the comm in a real kernel.
-- `src/index.ts`: the plugin, commands (`reactive:toggle-view`, `reactive:cycle-mode`,
-  `reactive:prerequisites`), the toolbar button, the `IReactive` token (also on
+- `src/index.ts`: the plugin, commands (`reactive:graph`, `reactive:toggle-view`, `reactive:cycle-mode`,
+  `reactive:prerequisites`), the toolbar buttons (mode, Graph), the `IReactive` token (also on
   `globalThis.jupyterlabReactive`, read-only, for tests and the console)
 
 ## End-to-end tests
