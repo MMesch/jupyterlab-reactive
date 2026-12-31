@@ -34,7 +34,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install "jupyterlite-core~=0.8.8" jupyterlite-xeus jupyter_server playwright
+      # JupyterLite's alpha and jupyterlite-xeus's pre-release support emscripten-forge's 6x channel
+      # (xeus-python 1.x, with swatter)
+      - run: python -m pip install --pre "jupyterlite-core>=0.10.0a0" "jupyterlite-xeus>=8.0.0" && python -m pip install jupyter_server playwright
+      - run: python -m pip list 2>/dev/null | grep -iE "jupyterlite|mambajs|empack"
       - run: python -m playwright install --with-deps chromium
       - run: XEUS_ENV=test/e2e/xeus/environment.yml bash test/e2e/build-site.sh /tmp/site-xeus
       - run: python test/e2e/lite_xeus.py /tmp/site-xeus
