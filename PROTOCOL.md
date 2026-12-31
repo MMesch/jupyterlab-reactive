@@ -53,6 +53,11 @@ takes the kernel's comm as the notebook's comm (closing its own, if any), and an
 full list, since the kernel has not seen `open`. A kernel opens the comm itself only when no front end
 has opened one, so in the usual case there is never more than one.
 
+Some kernels can't take a comm the front end opens (xeus-python fails on one opened to a Python
+target): there the kernel always opens it, and the front end's own `open` gets no answer. The front end
+also opens its comm again after a restart (once the kernel is idle) and with a new kernel, unless the
+kernel opened one first.
+
 ## Versions
 
 - One integer, `version`, changes only for breaking changes. The front end sends the highest version

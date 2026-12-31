@@ -8,7 +8,7 @@ everything else, the same way for every language. For JupyterLab 4, Notebook 7 a
 desktop and on phones.
 
 Status: early. Works end to end in JupyterLite with quiri's kernel (formerly qurio) and the PureScript kernel (with a
-patch offered upstream), and in JupyterLab with ipykernel through the Python analyser, on desktop and in
+patch offered upstream), and in JupyterLab with ipykernel and xeus-python 1.0 through the Python analyser, on desktop and in
 jupyterlab-mobile's phone layout. Not on npm or PyPI yet.
 
 ## Install
@@ -25,14 +25,15 @@ This installs the JupyterLab extension and the Python analyser for
 ipykernel (below). For JupyterLite, install it in the environment you build
 the site from, before `jupyter lite build`.
 
-## Python (ipykernel)
+## Python (ipykernel, xeus-python)
 
 ```python
 %load_ext jupyterlab_reactive
 ```
 
 in a notebook (or `c.InteractiveShellApp.extensions = ["jupyterlab_reactive"]` in an IPython profile, for
-every kernel). The analyser reads each cell's source (after IPython's transforms, so magics are fine) and
+every ipykernel). With xeus-python (1.0) it works the same way, loaded in a cell: the analyser opens the comm
+itself, as xeus-python can't take one the front end opens. The analyser reads each cell's source (after IPython's transforms, so magics are fine) and
 reports what it defines and uses, whether it has effects (printing, files, the network, randomness, changing
 an object in place, ...), and which objects it changes in place; Python's naming rule is `last`. It follows
 names, not objects: a function that changes an object it was given is not seen as changing it.

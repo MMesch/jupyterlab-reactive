@@ -8,6 +8,9 @@ or a symlink from share/jupyter/labextensions/jupyterlab-reactive to
 jupyterlab_reactive/labextension). Starts its own server:
 
     python3 test/e2e/ipykernel.py [--phone] [--shots DIR]
+
+REACTIVE_KERNEL=xpython1 runs it on another kernelspec (xeus-python 1.0 here,
+registered on JUPYTER_PATH): the analyser then opens the comm itself.
 """
 import os
 import subprocess
@@ -34,7 +37,8 @@ def check(name, ok, detail=""):
 
 work = tempfile.mkdtemp()
 nb = nbformat.v4.new_notebook()
-nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
+KERNEL = os.environ.get("REACTIVE_KERNEL", "python3")
+nb.metadata["kernelspec"] = {"name": KERNEL, "display_name": KERNEL, "language": "python"}
 for cid, src in [("load", "%load_ext jupyterlab_reactive"), ("x", "x = 1"), ("y", "y = x * 10"),
                  ("show", "print('y is', y)")]:
     c = nbformat.v4.new_code_cell(src)

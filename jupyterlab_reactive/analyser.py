@@ -467,8 +467,14 @@ def load_ipython_extension(ip):
     global _instance
     if _instance is not None:
         return
-    parent = getattr(ip, "parent_header", None) or {}
-    in_a_cell = (parent.get("header") or {}).get("msg_type") == "execute_request"
+    parent = getattr(ip, "parent_header", None)
+    # ipykernel tells a cell (open the comm now) from startup (the front end opens it). xeus-python's
+    # shell has no parent_header: open it now, which is also the only way there, since xeus-python
+    # can't take a comm the front end opens to a Python target (PROTOCOL.md, Transport).
+    if parent is None:
+        in_a_cell = True
+    else:
+        in_a_cell = ((parent or {}).get("header") or {}).get("msg_type") == "execute_request"
     _instance = Analyser(ip)
     _instance.register(open_now=in_a_cell)
 

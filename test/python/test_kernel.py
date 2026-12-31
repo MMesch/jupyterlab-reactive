@@ -16,9 +16,14 @@ except ImportError:  # pragma: no cover
 
 @unittest.skipIf(start_new_kernel is None, "jupyter_client not installed")
 class Kernel(unittest.TestCase):
+    # xeus-python can't take a comm the front end opens to a Python target (its comm module fails
+    # with a pybind11 error), so there the kernel opens it (test_loaded_in_a_cell_opens_the_comm_itself)
+    xeus = os.environ.get("REACTIVE_KERNEL", "python3").startswith("xpython")
+
     def setUp(self):
         env = dict(os.environ, PYTHONPATH=ROOT + os.pathsep + os.environ.get("PYTHONPATH", ""))
-        self.km, self.kc = start_new_kernel(kernel_name="python3", env=env)
+        # REACTIVE_KERNEL=xpython runs these against xeus-python (its kernelspec on JUPYTER_PATH)
+        self.km, self.kc = start_new_kernel(kernel_name=os.environ.get("REACTIVE_KERNEL", "python3"), env=env)
 
     def tearDown(self):
         self.kc.stop_channels()
@@ -42,6 +47,8 @@ class Kernel(unittest.TestCase):
         self.kc.shell_channel.send(msg)
 
     def test_front_end_opens_the_comm(self):
+        if self.xeus:
+            self.skipTest("xeus-python can't take a comm opened by the front end")
         self.kc.execute("%load_ext jupyterlab_reactive", reply=True)
         self.comm_msgs(1)  # the kernel's own open (loaded in a cell), not used here
         comm_id = uuid.uuid4().hex
@@ -67,6 +74,8 @@ class Kernel(unittest.TestCase):
         self.assertEqual(facts[0]["defines"], ["x", "math"])
 
     def test_old_front_end_gets_unsupported(self):
+        if self.xeus:
+            self.skipTest("xeus-python can't take a comm opened by the front end")
         self.kc.execute("%load_ext jupyterlab_reactive", reply=True)
         self.comm_msgs(1)
         comm_id = uuid.uuid4().hex

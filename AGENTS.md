@@ -56,7 +56,8 @@ node test/e2e/run.mjs 8811 quiri [--mobile] [--shots DIR]               # or: pu
 - PureScript: `bash test/e2e/purescript-kernel.sh /tmp/purescript` builds the kernel with
   `purescript-kernel.patch` (its protocol plugin, offered upstream) and prints the folder to pass.
 - JupyterLab with ipykernel and the Python analyser: `python3 test/e2e/ipykernel.py [--phone]` (starts its
-  own server; needs this extension installed in JupyterLab and playwright).
+  own server; needs this extension installed in JupyterLab and playwright). `REACTIVE_KERNEL=xpython1` (with
+  its kernelspec on `JUPYTER_PATH`) runs it on xeus-python; the kernel tests in `test/python` take it too.
 - With jupyterlab-mobile too: add its wheel; `--mobile` runs in a phone viewport (390×844).
 - The scenarios in `run.mjs` check prerequisites, dependents, stale marks, previews, reports, modes,
   the view, handles (PureScript) and conflicts refused by the kernel.
