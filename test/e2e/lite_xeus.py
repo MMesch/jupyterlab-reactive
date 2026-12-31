@@ -51,9 +51,13 @@ try:
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(f"http://127.0.0.1:{PORT}/lab/index.html?path=xeus.ipynb")
-        page.wait_for_function(f"{NB}?.context?.path === 'xeus.ipynb'", timeout=60000)
+        page.wait_for_function("window.jupyterapp?.shell?.currentWidget?.context?.path === 'xeus.ipynb'", timeout=90000)
         # the in-browser kernel takes a while to load
-        page.wait_for_function(f"{NB}.sessionContext.session?.kernel?.status === 'idle'", timeout=180000)
+        try:
+            page.wait_for_function(f"{NB}.sessionContext.session?.kernel?.status === 'idle'", timeout=180000)
+        except Exception:
+            print("   kernel:", page.evaluate(f"[{NB}.sessionContext.session?.kernel?.name, {NB}.sessionContext.session?.kernel?.status, Object.keys(window.jupyterapp.serviceManager.kernelspecs.specs?.kernelspecs || {{}})]"))
+            raise
         kernel = page.evaluate(f"{NB}.sessionContext.session.kernel.name")
         check("the notebook runs on JupyterLite's xeus-python", kernel == "xpython", kernel)
 

@@ -28,4 +28,5 @@ cat > "$work/jupyter_lite_config.json" <<JSON
 JSON
 rm -rf "$out"
 (cd "$work" && jupyter lite build > build.log 2>&1) || { tail -30 "$work/build.log"; exit 1; }
+if [ -n "${XEUS_ENV:-}" ]; then grep -iE "xeus|xpython|environment|empack" "$work/build.log" | tail -20; fi
 echo "built $out"
