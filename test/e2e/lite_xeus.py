@@ -60,6 +60,8 @@ try:
             raise
         kernel = page.evaluate(f"{NB}.sessionContext.session.kernel.name")
         check("the notebook runs on JupyterLite's xeus-python", kernel == "xpython", kernel)
+        info = page.evaluate(f"{NB}.sessionContext.session.kernel.info.then(i => JSON.stringify({{debugger: i.debugger, impl: i.implementation, version: i.implementation_version}}))")
+        print("   kernel info:", info, flush=True)
 
         run(page, 0)
         try:
