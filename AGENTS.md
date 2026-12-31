@@ -58,6 +58,9 @@ node test/e2e/run.mjs 8811 quiri [--mobile] [--shots DIR]               # or: pu
 - JupyterLab with ipykernel and the Python analyser: `python3 test/e2e/ipykernel.py [--phone]` (starts its
   own server; needs this extension installed in JupyterLab and playwright). `REACTIVE_KERNEL=xpython1` (with
   its kernelspec on `JUPYTER_PATH`) runs it on xeus-python; the kernel tests in `test/python` take it too.
+- xeus-python in JupyterLite: `XEUS_ENV=test/e2e/xeus/environment.yml bash test/e2e/build-site.sh /tmp/site-xeus`
+  (needs jupyterlite-xeus and access to emscripten-forge), then `python3 test/e2e/lite_xeus.py /tmp/site-xeus
+[--phone]`; CI runs it (`lite-xeus`).
 - With jupyterlab-mobile too: add its wheel; `--mobile` runs in a phone viewport (390×844).
 - The scenarios in `run.mjs` check prerequisites, dependents, stale marks, previews, reports, modes,
   the view, handles (PureScript) and conflicts refused by the kernel.

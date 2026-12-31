@@ -1,0 +1,7 @@
+# xeus-python for a JupyterLite site (jupyterlite-xeus builds it from emscripten-forge)
+name: xeus-python-kernel
+channels:
+  - https://repo.prefix.dev/emscripten-forge-dev
+  - https://repo.prefix.dev/conda-forge
+dependencies:
+  - xeus-python

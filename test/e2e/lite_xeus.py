@@ -1,0 +1,102 @@
+"""Reactivity with xeus-python in JupyterLite (the in-browser Python): the analyser loaded in a cell opens
+the comm itself, and dependents re-run after an edit.
+
+    XEUS_ENV=test/e2e/xeus/environment.yml bash test/e2e/build-site.sh /tmp/site-xeus
+    python3 test/e2e/lite_xeus.py /tmp/site-xeus [--phone]
+
+Needs playwright (python -m playwright install chromium). The site build needs jupyterlite-core and
+jupyterlite-xeus, and network access to emscripten-forge.
+"""
+import functools
+import http.server
+import sys
+import threading
+
+from playwright.sync_api import sync_playwright
+
+SITE = sys.argv[1]
+PHONE = "--phone" in sys.argv
+PORT = 8815
+
+results = []
+
+
+def check(name, ok, detail=None):
+    results.append(bool(ok))
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok or detail is None else f"  {detail}"), flush=True)
+
+
+handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=SITE)
+handler.log_message = lambda *a: None
+server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), handler)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+
+NB = "window.jupyterapp.shell.currentWidget"
+STATUS = f"globalThis.jupyterlabReactive?.get({NB})?.status"
+
+
+def outputs(page, i):
+    return page.evaluate(f"{NB}.content.widgets[{i}].node.querySelector('.jp-OutputArea')?.textContent.trim() || ''")
+
+
+def run(page, i):
+    page.evaluate(f"({NB}.content.activeCellIndex = {i}, window.jupyterapp.commands.execute('notebook:run-cell'))")
+
+
+try:
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        size = {"width": 390, "height": 844} if PHONE else {"width": 1280, "height": 900}
+        page = browser.new_context(viewport=size, has_touch=PHONE, is_mobile=PHONE).new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(f"http://127.0.0.1:{PORT}/lab/index.html?path=xeus.ipynb")
+        page.wait_for_function(f"{NB}?.context?.path === 'xeus.ipynb'", timeout=60000)
+        # the in-browser kernel takes a while to load
+        page.wait_for_function(f"{NB}.sessionContext.session?.kernel?.status === 'idle'", timeout=180000)
+        kernel = page.evaluate(f"{NB}.sessionContext.session.kernel.name")
+        check("the notebook runs on JupyterLite's xeus-python", kernel == "xpython", kernel)
+
+        run(page, 0)
+        try:
+            page.wait_for_function(f"{STATUS} === 'on'", timeout=60000)
+        except Exception:
+            pass
+        status = page.evaluate(STATUS)
+        check("%load_ext jupyterlab_reactive: the analyser opens the comm itself, the notebook is on",
+              status == "on", [status, outputs(page, 0)[:300]])
+
+        for i in (1, 2, 3):
+            run(page, i)
+            page.wait_for_timeout(300)
+        page.wait_for_function(f"{NB}.content.widgets[3].node.querySelector('.jp-OutputArea')?.textContent.includes('y is 10')", timeout=60000)
+        page.evaluate(f"{NB}.content.widgets[1].model.sharedModel.setSource('x = 2')")
+        run(page, 1)
+        try:
+            page.wait_for_function(f"{NB}.content.widgets[3].node.querySelector('.jp-OutputArea')?.textContent.includes('y is 20')", timeout=30000)
+            reran = True
+        except Exception:
+            reran = False
+        check("editing x and running it re-runs y and print(y)", reran, outputs(page, 3))
+
+        graph = page.evaluate("(() => { const b = document.querySelector('.jp-reactive-toolbar-graph'); return !!b && !b.hidden; })()")
+        check("the Graph button shows", graph)
+
+        # a restart: the comm comes back after %load_ext again
+        page.evaluate(f"{NB}.sessionContext.restartKernel()")
+        page.wait_for_timeout(2000)
+        page.wait_for_function(f"{NB}.sessionContext.session?.kernel?.status === 'idle'", timeout=120000)
+        run(page, 0)
+        try:
+            page.wait_for_function(f"{STATUS} === 'on'", timeout=60000)
+        except Exception:
+            pass
+        check("after a restart, %load_ext connects again", page.evaluate(STATUS) == "on", page.evaluate(STATUS))
+        check("no page errors", not errors, errors[:3])
+        page.screenshot(path=f"/tmp/lite-xeus-{'phone' if PHONE else 'desktop'}.png")
+        browser.close()
+finally:
+    server.shutdown()
+
+print(f"{sum(results)}/{len(results)} passed")
+sys.exit(0 if results and all(results) else 1)

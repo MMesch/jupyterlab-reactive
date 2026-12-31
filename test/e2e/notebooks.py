@@ -10,6 +10,12 @@ def notebook(kernel, language, cells):
     }
 
 NOTEBOOKS = {
+    "xeus.ipynb": notebook("xpython", "python", [
+        "%load_ext jupyterlab_reactive",
+        "x = 1",
+        "y = x * 10",
+        "print('y is', y)",
+    ]),
     "quiri.ipynb": notebook("quiri", "quiri", [
         "x := 2",
         "y := x * 10",
