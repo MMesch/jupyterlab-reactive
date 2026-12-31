@@ -2,7 +2,7 @@
 # has xeus-python 1.x, with swatter, its debugger that works in the browser.
 name: xeus-python-kernel
 channels:
-  - https://prefix.dev/emscripten-forge-6x
-  - https://prefix.dev/conda-forge
+  - https://repo.prefix.dev/emscripten-forge-6x
+  - https://repo.prefix.dev/conda-forge
 dependencies:
   - xeus-python
