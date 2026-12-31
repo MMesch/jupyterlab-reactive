@@ -27,6 +27,6 @@ cat > "$work/jupyter_lite_config.json" <<JSON
   "no_sourcemaps": true, "federated_extensions": [$exts] }$xeus }
 JSON
 rm -rf "$out"
-(cd "$work" && jupyter lite build > build.log 2>&1) || { tail -30 "$work/build.log"; exit 1; }
+(cd "$work" && jupyter lite build > build.log 2>&1) || { grep -inE "error|exception|traceback|failed|not found|conflict" "$work/build.log" | tail -40; tail -60 "$work/build.log"; exit 1; }
 if [ -n "${XEUS_ENV:-}" ]; then grep -iE "xeus|xpython|environment|empack" "$work/build.log" | tail -20; fi
 echo "built $out"
