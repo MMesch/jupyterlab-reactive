@@ -145,8 +145,9 @@ async function quiri() {
   assert.equal(s.cells[1].count, counts[1], 'cell 2 did not run: x is still 3');
   assert.ok(s.cells.every(c => !c.stale));
 
-  // the view: lines under the cells, and the graph in the side panel
+  // the view: lines under the cells, and the graph (its own command)
   await b.eval(`window.jupyterapp.commands.execute('reactive:toggle-view')`);
+  await b.eval(`window.jupyterapp.commands.execute('reactive:graph')`);
   await sleep(500);
   s = await state(nb);
   step('view on', s);

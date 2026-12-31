@@ -1,6 +1,6 @@
 // jupyterlab-reactive: reactive notebooks for any kernel that reports what its cells define and use.
 import type { JupyterFrontEnd, JupyterFrontEndPlugin } from '@jupyterlab/application';
-import { ICommandPalette, ToolbarButton } from '@jupyterlab/apputils';
+import { CommandToolbarButton, ICommandPalette, ToolbarButton } from '@jupyterlab/apputils';
 import { INotebookTracker, type NotebookPanel } from '@jupyterlab/notebook';
 import { Token } from '@lumino/coreutils';
 import { ReactiveNotebook } from './notebook.js';
@@ -75,11 +75,21 @@ const plugin: JupyterFrontEndPlugin<IReactive> = {
         onClick: () => openGraph(nb)
       });
       nbPanel.toolbar.insertItem(11, 'reactive-graph', graphButton);
+      // the line under each cell (what it uses, what uses it): a toggle, also on phones (in More there)
+      const linesButton = new CommandToolbarButton({
+        commands: app.commands,
+        id: 'reactive:toggle-view',
+        label: 'Dependencies'
+      });
+      linesButton.addClass('jp-reactive-toolbar-lines');
+      nbPanel.toolbar.insertItem(12, 'reactive-lines', linesButton);
+      linesButton.node.hidden = true;
       graphButton.node.hidden = true;
       button.node.hidden = true;
       nb.changed.connect(() => {
         button.node.hidden = nb.status === 'none';
         graphButton.node.hidden = nb.status === 'none';
+        linesButton.node.hidden = nb.status === 'none';
         const b = button.node.querySelector('.jp-ToolbarButtonComponent-label');
         if (b) b.textContent = LABEL[nb.settings.mode];
         render(nb);
@@ -98,16 +108,15 @@ const plugin: JupyterFrontEndPlugin<IReactive> = {
 
     app.commands.addCommand('reactive:toggle-view', {
       label: 'Show Cell Dependencies',
-      caption: 'Under each cell, what it uses and what uses it; the cell graph in the side panel',
+      caption: 'Under each cell, what it uses and what uses it (the graph is Open the Cell Graph)',
       isToggled: () => !!current() && viewOn(current()!),
       isEnabled: () => !!current(),
       execute: () => {
         const nb = current();
         if (!nb) return;
-        const on = !viewOn(nb);
-        setView(nb, on);
-        if (on) openGraph(nb);
-        else panel.showNotebook(nb);
+        setView(nb, !viewOn(nb));
+        panel.showNotebook(nb);
+        app.commands.notifyCommandChanged('reactive:toggle-view');
       }
     });
     app.commands.addCommand('reactive:graph', {

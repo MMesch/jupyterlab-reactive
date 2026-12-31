@@ -66,7 +66,7 @@ node test/e2e/run.mjs 8811 quiri [--mobile] [--shots DIR]               # or: pu
 - One graph: plans, previews, stale marks and the view all come from it. Never compute one of them
   another way.
 - Only cells that have run since the kernel started run again as dependents; cells that never ran,
-  effectful cells and blocked cells wait for the user (they show as stale).
+  effectful cells and blocked cells wait for the user (those that ran show as stale; a cell that never ran keeps its empty prompt).
 - The front end never runs code in the kernel to learn facts.
 - No code from jupyterlab-ripple. Code from jupyterlite-purescript-kernel and jupyterlab-mobile (same
   author, BSD-3) may move here.

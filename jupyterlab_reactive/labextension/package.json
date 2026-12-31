@@ -60,7 +60,7 @@
     "extension": true,
     "outputDir": "jupyterlab_reactive/labextension",
     "_build": {
-      "load": "static/remoteEntry.c6c1a60dc23400d8.js",
+      "load": "static/remoteEntry.0b89a52bceec32df.js",
       "extension": "./extension",
       "style": "./style"
     }

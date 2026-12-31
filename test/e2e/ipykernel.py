@@ -229,6 +229,24 @@ try:
         card = page.evaluate("document.querySelector('.jp-reactive-card:not([hidden])')?.textContent || ''")
         check("tapping the conflict opens the cell that is blocked (#6)", card.startswith("#6") and "already" in card, card[:120])
 
+        # ---- the line under each cell: Dependencies (toolbar; More on a phone) toggles only the lines
+        if PHONE:
+            page.locator(".jp-reactive-back").tap()
+            page.wait_for_timeout(600)
+        page.evaluate("void window.jupyterapp.commands.execute('reactive:toggle-view')")
+        page.wait_for_timeout(600)
+        lines = page.evaluate("""[[...document.querySelectorAll('.jp-NotebookPanel:not(.lm-mod-hidden) .jp-reactive-line')].filter(l => l.offsetHeight > 0).map(l => l.textContent.trim().slice(0, 60)),
+          window.jupyterapp.shell.currentWidget?.id]""")
+        check("Dependencies: the lines show under the cells, and the notebook stays in front", len(lines[0]) >= 3
+              and any("uses x" in t for t in lines[0]) and lines[1] != "jp-reactive-panel", lines)
+        if SHOTS:
+            page.screenshot(path=os.path.join(SHOTS, f"lines-{'phone' if PHONE else 'desktop'}.png"))
+        page.evaluate("void window.jupyterapp.commands.execute('reactive:toggle-view')")
+        if PHONE:
+            page.evaluate("void window.jupyterapp.commands.execute('reactive:graph')")
+            page.wait_for_selector(".jp-reactive-panel .jp-reactive-node", timeout=10000)
+            page.wait_for_timeout(400)
+
         # ---- pinch to zoom (two fingers on the graph)
         if PHONE:
             cdp = page.context.new_cdp_session(page)
