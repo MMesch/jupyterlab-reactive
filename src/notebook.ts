@@ -6,7 +6,7 @@
 // through CodeCell.execute, as JupyterLab's own executor does; the executor is not replaced.
 import type { NotebookPanel } from '@jupyterlab/notebook';
 import { NotebookActions } from '@jupyterlab/notebook';
-import { CodeCell, MarkdownCell, type Cell } from '@jupyterlab/cells';
+import { CodeCell, type Cell } from '@jupyterlab/cells';
 import type { Kernel } from '@jupyterlab/services';
 import { Signal, type ISignal } from '@lumino/signaling';
 import {
@@ -396,10 +396,6 @@ export class ReactiveNotebook {
   /** a cell's number on the page among code cells, from 1 */
   label(id: string): number {
     return this.order.indexOf(id) + 1;
-  }
-
-  isMarkdown(cell: Cell): boolean {
-    return cell instanceof MarkdownCell;
   }
 
   dispose(): void {
