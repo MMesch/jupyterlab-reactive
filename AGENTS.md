@@ -54,8 +54,8 @@ node test/e2e/run.mjs 8811 quiri [--mobile] [--shots DIR]               # or: pu
 
 - quiri: build mmesch/quiri (`bash build.sh`), then pass
   `packages/jupyterlite/jupyterlite_quiri_kernel/labextension` and `packages/jupyter/quiri_kernel/labextension`.
-- PureScript: `bash test/e2e/purescript-kernel.sh /tmp/purescript` builds the kernel with
-  `purescript-kernel.patch` (its protocol plugin, offered upstream) and prints the folder to pass.
+- PureScript: `bash test/e2e/purescript-kernel.sh /tmp/purescript` builds the kernel from its
+  main branch (it speaks this protocol) and prints the folder to pass.
 - JupyterLab with ipykernel and the Python analyser: `python3 test/e2e/ipykernel.py [--phone]` (starts its
   own server; needs this extension installed in JupyterLab and playwright). `REACTIVE_KERNEL=xpython1` (with
   its kernelspec on `JUPYTER_PATH`) runs it on xeus-python; the kernel tests in `test/python` take it too.

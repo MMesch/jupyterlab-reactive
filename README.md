@@ -16,8 +16,7 @@ replaced, and a kernel joins by answering a small message.
 
 The cell graph beside a notebook · the Dependencies lines under each cell, with problems drawn
 
-Status: early. Works end to end in JupyterLite with quiri's kernel (formerly qurio) and the PureScript kernel (with a
-patch offered upstream), and in JupyterLab with ipykernel and xeus-python 1.0 through the Python analyser, on desktop and in
+Status: early. Works end to end in JupyterLite with quiri's kernel (formerly qurio) and the PureScript kernel, and in JupyterLab with ipykernel and xeus-python 1.0 through the Python analyser, on desktop and in
 jupyterlab-mobile's phone layout.
 
 ## Install
