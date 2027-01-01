@@ -18,17 +18,17 @@ The cell graph beside a notebook · the Dependencies lines under each cell, with
 
 Status: early. Works end to end in JupyterLite with quiri's kernel (formerly qurio) and the PureScript kernel (with a
 patch offered upstream), and in JupyterLab with ipykernel and xeus-python 1.0 through the Python analyser, on desktop and in
-jupyterlab-mobile's phone layout. Not on npm or PyPI yet.
+jupyterlab-mobile's phone layout.
 
 ## Install
 
-Not on PyPI or npm yet. The built extension is in the repository, so
-installing from GitHub needs no Node.js:
-
 ```bash
-pip install git+https://github.com/mmesch/jupyterlab-reactive
+pip install jupyterlab-reactive
 jupyter labextension list              # should show jupyterlab-reactive enabled
 ```
+
+The latest from GitHub (the built extension is in the repository, so no
+Node.js is needed): `pip install git+https://github.com/mmesch/jupyterlab-reactive`.
 
 This installs the JupyterLab extension and the Python analyser for
 ipykernel (below). For JupyterLite, install it in the environment you build
