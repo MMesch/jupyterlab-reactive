@@ -80,6 +80,12 @@ names, not objects: a function that changes an object it was given is not seen a
 - the Python analyser as a bolt-on for ipykernel (`%load_ext jupyterlab_reactive`): done
 - kernels that speak the protocol themselves: quiri, jupyterlite-purescript-kernel
 
+## How this was made
+
+Most of the code, tests and documentation, and many replies in the issues,
+were written with an AI coding assistant, directed and reviewed by the
+author, who is responsible for the result.
+
 ## Licence
 
 BSD 3-Clause, see [LICENSE](LICENSE).
