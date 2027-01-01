@@ -5,7 +5,16 @@ marks what depends on it, and shows how the cells depend on each other.
 
 The kernel says what each cell defines and uses ([PROTOCOL.md](PROTOCOL.md)); this extension does
 everything else, the same way for every language. For JupyterLab 4, Notebook 7 and JupyterLite, on
-desktop and on phones.
+desktop and on phones. It is built from Jupyter's own parts: a comm between the kernel
+and the notebook, and JupyterLab's notebook, commands and extension points. Nothing in JupyterLab is
+replaced, and a kernel joins by answering a small message.
+
+<p>
+  <img src="https://raw.githubusercontent.com/mmesch/jupyterlab-reactive/main/docs/graph.png" width="49%" alt="A notebook with the cell graph beside it: one box per cell in notebook order, arrows from the cells that define a name to the cells that use it, a card for the selected cell">
+  <img src="https://raw.githubusercontent.com/mmesch/jupyterlab-reactive/main/docs/dependencies.png" width="49%" alt="The Dependencies lines under each cell (uses x from #2, used by #4), with a cycle and a name defined twice drawn in red in the graph">
+</p>
+
+The cell graph beside a notebook · the Dependencies lines under each cell, with problems drawn
 
 Status: early. Works end to end in JupyterLite with quiri's kernel (formerly qurio) and the PureScript kernel (with a
 patch offered upstream), and in JupyterLab with ipykernel and xeus-python 1.0 through the Python analyser, on desktop and in
@@ -33,7 +42,7 @@ the site from, before `jupyter lite build`.
 
 in a notebook (or `c.InteractiveShellApp.extensions = ["jupyterlab_reactive"]` in an IPython profile, for
 every ipykernel). With xeus-python (1.0) it works the same way, loaded in a cell: the analyser opens the comm
-itself, as xeus-python can't take one the front end opens. The analyser reads each cell's source (after IPython's transforms, so magics are fine) and
+itself (with xeus-python the kernel side opens it). The analyser reads each cell's source (after IPython's transforms, so magics are fine) and
 reports what it defines and uses, whether it has effects (printing, files, the network, randomness, changing
 an object in place, ...), and which objects it changes in place; Python's naming rule is `last`. It follows
 names, not objects: a function that changes an object it was given is not seen as changing it.

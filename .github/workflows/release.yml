@@ -1,0 +1,66 @@
+name: Release
+
+# Push a tag like v0.1.0 to publish a GitHub release with the wheel attached
+# (notes from CHANGELOG.md), and the wheel on PyPI (trusted publishing: PyPI
+# trusts this workflow in the "pypi" environment; no token). The built
+# extension is committed, so the wheel needs no Node.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check the tag matches the versions
+        run: |
+          js="$(python -c "import json; print(json.load(open('package.json'))['version'])")"
+          py="$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")"
+          built="$(python -c "import json; print(json.load(open('jupyterlab_reactive/labextension/package.json'))['version'])")"
+          for v in "$js" "$py" "$built"; do
+            if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+              echo "Tag $GITHUB_REF_NAME does not match $js (package.json), $py (pyproject.toml), $built (built extension)"; exit 1
+            fi
+          done
+      - name: Build
+        run: |
+          python -m pip install build
+          python -m build
+      - name: Release notes from CHANGELOG.md
+        run: |
+          awk -v v="## ${GITHUB_REF_NAME#v}" '
+            $0 == v {on=1; next}
+            /^## / && on {exit}
+            on {print}
+          ' CHANGELOG.md > notes.md
+          cat notes.md
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.whl \
+            --title "jupyterlab-reactive ${GITHUB_REF_NAME#v}" --notes-file notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  pypi:
+    needs: release
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

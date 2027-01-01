@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "jupyterlab_reactive"
-version = "0.0.0"
+version = "0.1.0"
 description = "Reactive notebooks for any kernel: the JupyterLab extension, and the Python analyser for ipykernel"
 readme = "README.md"
 license = { file = "LICENSE" }

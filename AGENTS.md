@@ -4,15 +4,16 @@ Notes for anyone changing the code, people and coding assistants alike.
 
 ## Commands
 
-| What                                      | Command                                                                                   |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Install                                   | `npm install`                                                                             |
-| Build                                     | `npm run build` (tsc to `lib/`)                                                           |
-| Tests (examples and properties)           | `npm test`                                                                                |
-| Format / check                            | `npm run format` / `npm run lint`                                                         |
-| Build the extension                       | `npm run build` with `JUPYTERLAB_CORE_PACKAGE` set to JupyterLab's `staging/package.json` |
-| Python analyser tests                     | `python3 -m unittest discover -s test/python` (the kernel tests need ipykernel)           |
-| End to end (JupyterLite, headless Chrome) | see "End-to-end tests" below                                                              |
+| What                                      | Command                                                                                          |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Install                                   | `npm install`                                                                                    |
+| Build                                     | `npm run build` (tsc to `lib/`)                                                                  |
+| Tests (examples and properties)           | `npm test`                                                                                       |
+| Format / check                            | `npm run format` / `npm run lint`                                                                |
+| Build the extension                       | `npm run build` with `JUPYTERLAB_CORE_PACKAGE` set to JupyterLab's `staging/package.json`        |
+| Python analyser tests                     | `python3 -m unittest discover -s test/python` (the kernel tests need ipykernel)                  |
+| End to end (JupyterLite, headless Chrome) | see "End-to-end tests" below                                                                     |
+| Release                                   | versions in `package.json` and `pyproject.toml`, rebuild, a `CHANGELOG.md` section, tag `vX.Y.Z` |
 
 ## Layout
 
