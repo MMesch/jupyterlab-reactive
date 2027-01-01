@@ -19,6 +19,11 @@ classifiers = [
     "Programming Language :: Python :: 3",
 ]
 
+
+[project.urls]
+Homepage = "https://github.com/mmesch/jupyterlab-reactive"
+Repository = "https://github.com/mmesch/jupyterlab-reactive"
+Issues = "https://github.com/mmesch/jupyterlab-reactive/issues"
 [tool.hatch.build.targets.wheel]
 packages = ["jupyterlab_reactive"]
 exclude = ["jupyterlab_reactive/labextension"]
